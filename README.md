@@ -6,6 +6,6 @@
 
 Mossvale is a top-down 2D colony sim where you guide a settlement through the seasons. Your colonists each have a name and a part to play in the production chains that turn gathered resources into supplies. You choose which buildings to add as the colony grows.
 
-Open `game/index.html` in a browser to play. To build the dossier, run `MAKEFUN_OUTPUT_DIR=out node main.ts` from the repository root.
+Run `node serve.ts` from the repository root, then open [Mossvale on localhost](http://localhost:8080). Do not double-click `game/index.html`. The browser loads the game’s ES modules through the local server. To build the dossier, run `MAKEFUN_OUTPUT_DIR=out node main.ts` from the repository root.
 
 [View the colony sim bounty on make.fun](https://make.fun/bounty/best-colony-sim-game-20261203-0200)

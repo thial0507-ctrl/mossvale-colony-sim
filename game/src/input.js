@@ -1,8 +1,9 @@
 import { PLANS, WIDTH, HEIGHT, TILE } from './config.js';
 import { viewTransform } from './render.js';
-import { orderSettler, welcomeSettler } from './colonists.js';
+import { assignJob, orderSettler, welcomeSettler } from './colonists.js';
 import { buildingAt } from './world.js';
-import { layFoundation } from './buildings.js';
+import { acceptWayfarer } from './events.js';
+import { demolish, layFoundation } from './buildings.js';
 import { clamp } from './random.js';
 
 export function bindInput(app,ui,audio) {
@@ -13,22 +14,22 @@ export function bindInput(app,ui,audio) {
     noticeTimeout=setTimeout(()=>{$('notice').hidden=true;},2600);
   }
   function begin() {
-    audio.unlock();
     if(!ui.welcome)return false;
-    ui.welcome=false;app.state.paused=false;audio.play('birds');app.refresh();return true;
+    audio.unlock('birds');
+    ui.welcome=false;app.state.paused=false;app.refresh();return true;
   }
-  function cancel(){ui.plan=null;ui.personId=null;ui.buildingId=null;ui.marker=null;}
+  function cancel(){ui.plan=null;ui.personId=null;ui.buildingId=null;ui.marker=null;ui.visiting=false;}
   function pickPlan(plan){
-    if(app.state.over)return;
+    if(app.state.over || app.state.victory)return;
     cancel();ui.buildOpen=true;ui.plan=plan;audio.play('click');app.refresh();
   }
   function mute(){
-    audio.unlock();ui.muted=!ui.muted;audio.setMuted(ui.muted);audio.play('click');app.refresh();
+    ui.muted=!ui.muted;audio.setMuted(ui.muted);if(!ui.welcome && !ui.muted)audio.unlock('click');app.refresh();
   }
   function toggleMenu(){ui.buildOpen=!ui.buildOpen;ui.plan=null;audio.play('click');app.refresh();}
-  function setSpeed(n){begin();if(app.state.over)return;app.state.speed=n;app.state.paused=false;audio.play('click');app.refresh();}
+  function setSpeed(n){begin();if(app.state.over || app.state.victory)return;app.state.speed=n;app.state.paused=false;audio.play('click');app.refresh();}
   function pause(){
-    if(begin()||app.state.over)return;
+    if(begin()||app.state.over||app.state.victory)return;
     app.state.paused=!app.state.paused;audio.play('click');app.refresh();
   }
   function pointer(event) {
@@ -39,7 +40,7 @@ export function bindInput(app,ui,audio) {
   }
   function selectPerson(id){cancel();ui.personId=id;audio.play('click');app.refresh();}
   function mapClick(e){
-    audio.unlock();if(begin()||app.state.over)return;
+    if(begin()||app.state.over||app.state.victory)return;
     const s=app.state,{px,py,x,y}=pointer(e);
     if(ui.plan){
       const i=Math.floor(x),j=Math.floor(y),error=layFoundation(s,ui.plan,i,j);
@@ -50,8 +51,9 @@ export function bindInput(app,ui,audio) {
       const person=box?s.people.find(p=>p.id===box.id):s.people.filter(p=>Math.abs(x-p.x)<.5 && y>p.y-1.05 && y<p.y+.24).sort((a,b)=>b.y-a.y)[0];
       const building=buildingAt(s.buildings,x,y);
       const selected=s.people.find(p=>p.id===ui.personId);
+      if(s.events.guests.some(v=>Math.hypot(v.x-x,v.y-.4-y)<.85)){cancel();ui.visiting=true;app.refresh();return;}
       if(person){selectPerson(person.id);return;}
-      if(building){cancel();ui.buildingId=building.id;audio.play('click');}
+      if(building && (!selected || building.built)){cancel();ui.buildingId=building.id;audio.play('click');}
       else if(selected){
         if(orderSettler(s,selected,x,y)){ui.marker={x,y,until:app.animationTime+4};audio.play('click');}
         else{audio.play('error');notice('No walking route to that tile');}
@@ -59,33 +61,69 @@ export function bindInput(app,ui,audio) {
     }
     app.refresh();
   }
-  document.addEventListener('pointerdown',()=>audio.unlock(),{once:true});
   $('begin').addEventListener('click',begin);$('welcome').addEventListener('click',begin);
   $('restart').addEventListener('click',()=>{cancel();ui.zoom=1;ui.focus={x:20,y:14};ui.hover=null;ui.buildOpen=true;ui.welcome=false;app.restart();audio.play('birds');});
+  $('continue').addEventListener('click',()=>{app.state.victory=false;app.state.paused=false;audio.play('click');app.refresh();});
+  $('eventBanner').addEventListener('click',e=>{
+    if(e.target.closest('[data-accept]') && acceptWayfarer(app.state)){audio.play('complete');app.refresh();}
+  });
   $('plans').addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(b){begin();pickPlan(b.dataset.plan);}});
   $('inspection').addEventListener('click',e=>{
+    if(app.state.over || app.state.victory)return;
+    const job=e.target.closest('[data-job]'),p=app.state.people.find(a=>a.id===ui.personId);
+    if(job && p){assignJob(app.state,p,job.dataset.job);audio.play('click');app.refresh();}
+    const site=app.state.buildings.find(b=>b.id===ui.buildingId);
+    if(e.target.closest('[data-demolish]') && site && demolish(app.state,site)){cancel();audio.play('click');app.refresh();}
     const b=e.target.closest('[data-person]');if(b){begin();selectPerson(Number(b.dataset.person));}
-    if(e.target.closest('[data-invite]') && welcomeSettler(app.state)){audio.play('complete');app.refresh();}
+    if(e.target.closest('[data-invite]') && (app.state.events.guests.length?acceptWayfarer(app.state):welcomeSettler(app.state))){audio.play('complete');app.refresh();}
     if(e.target.closest('[data-back]')){cancel();app.refresh();}
   });
   $('toggleBuild').addEventListener('click',()=>{begin();toggleMenu();});
   $('pause').addEventListener('click',pause);$('mute').addEventListener('click',mute);
   for(const b of document.querySelectorAll('[data-speed]'))b.addEventListener('click',()=>setSpeed(+b.dataset.speed));
-  map.addEventListener('pointermove',e=>{const {x,y}=pointer(e);ui.hover={x:Math.floor(x),y:Math.floor(y)};});
+  function pan(x,y) {
+    const w=WIDTH/(2*ui.zoom),h=HEIGHT/(2*ui.zoom);
+    ui.focus={x:clamp(x,w,WIDTH-w),y:clamp(y,h,HEIGHT-h)};
+  }
+  let drag=null;
+  map.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary || e.button>2)return;
+    const v=viewTransform(ui);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,fx:(WIDTH/2-v.dx/TILE)/v.z,fy:(HEIGHT/2-v.dy/TILE)/v.z,moved:false};
+    map.setPointerCapture(e.pointerId);
+  });
+  map.addEventListener('pointermove',e=>{
+    if(drag && drag.id===e.pointerId && ui.zoom>1) {
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y,r=map.getBoundingClientRect();
+      if(drag.moved || Math.hypot(dx,dy)>5) {
+        drag.moved=true;pan(drag.fx-dx*WIDTH/(r.width*ui.zoom),drag.fy-dy*HEIGHT/(r.height*ui.zoom));ui.hover=null;return;
+      }
+    }
+    const {x,y}=pointer(e);ui.hover={x:Math.floor(x),y:Math.floor(y)};
+  });
+  map.addEventListener('pointerup',e=>{
+    if(!drag || drag.id!==e.pointerId)return;
+    const moved=drag.moved;drag=null;
+    if(!moved && e.button===0)mapClick(e);
+    if(!moved && e.button===2){cancel();app.refresh();}
+  });
+  map.addEventListener('pointercancel',()=>{drag=null;});
   map.addEventListener('pointerleave',()=>{ui.hover=null;});
-  map.addEventListener('click',mapClick);
-  map.addEventListener('contextmenu',e=>{e.preventDefault();cancel();app.refresh();});
+  map.addEventListener('contextmenu',e=>e.preventDefault());
   map.addEventListener('wheel',e=>{
-    e.preventDefault();if(ui.welcome||app.state.over)return;
+    e.preventDefault();if(ui.welcome||app.state.over||app.state.victory)return;
     const {x,y}=pointer(e);ui.zoom=clamp(ui.zoom+(e.deltaY<0?.2:-.2),1,2);
-    ui.focus={x,y};app.refresh();
+    pan(x,y);app.refresh();
   },{passive:false});
   window.addEventListener('keydown',e=>{
-    if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
     const k=e.key.toLowerCase(),digit=/^Digit([1-7])$/.exec(e.code);
+    const move={a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0],w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1]}[k];
+    if(move && ui.zoom>1 && !ui.welcome){e.preventDefault();pan(ui.focus.x+move[0],ui.focus.y+move[1]);app.refresh();return;}
+    if(e.repeat)return;
     if(k==='m'){mute();return;}
     if(ui.welcome){if(k==='enter'||e.code==='Space'){e.preventDefault();begin();}return;}
-    if(app.state.over)return;
+    if(app.state.over || app.state.victory)return;
     if(e.code==='Space'){e.preventDefault();pause();}
     else if(k==='escape'){cancel();app.refresh();}
     else if(k==='b')toggleMenu();

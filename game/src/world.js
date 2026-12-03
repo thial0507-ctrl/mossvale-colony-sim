@@ -77,19 +77,24 @@ export function passable(s,x,y) {
   const t=tileAt(s.world,x,y);
   return !!t && (t.bridge || t.type!=='water') && !buildingAt(s.buildings,x+.5,y+.5);
 }
-export function route(s,from,to) {
-  const sx=Math.floor(from.x), sy=Math.floor(from.y), tx=Math.floor(to.x), ty=Math.floor(to.y);
-  if (!tileAt(s.world,tx,ty)) return null;
-  const start=sy*WIDTH+sx, end=ty*WIDTH+tx;
+export function reachable(s,from,end=-1) {
+  const start=Math.floor(from.y)*WIDTH+Math.floor(from.x);
   const queue=[start], prev=new Int16Array(WIDTH*HEIGHT).fill(-1);
   prev[start]=start;
-  for (let i=0; i<queue.length && prev[end]<0; i++) {
+  for (let i=0; i<queue.length && (end<0 || prev[end]<0); i++) {
     const cur=queue[i], x=cur%WIDTH, y=Math.floor(cur/WIDTH);
     for (const [a,b] of [[x+1,y],[x,y+1],[x-1,y],[x,y-1]]) {
       const id=b*WIDTH+a;
       if (passable(s,a,b) && prev[id]===-1) {prev[id]=cur; queue.push(id);}
     }
   }
+  return prev;
+}
+export function route(s,from,to) {
+  const tx=Math.floor(to.x), ty=Math.floor(to.y);
+  if (!passable(s,tx,ty)) return null;
+  const start=Math.floor(from.y)*WIDTH+Math.floor(from.x), end=ty*WIDTH+tx;
+  const prev=reachable(s,from,end);
   if (prev[end]<0) return null;
   const path=[];
   for (let cur=end; cur!==start; cur=prev[cur]) path.push({x:cur%WIDTH+.5,y:Math.floor(cur/WIDTH)+.5});

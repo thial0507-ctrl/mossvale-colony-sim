@@ -10,7 +10,7 @@ function bootstrap() {
     muted:false,zoom:1,focus:{x:20,y:14},hitLabels:[],marker:null};
   const mode=new URLSearchParams(location.search).get('shot');
   const state=modes.includes(mode)?stageShot(mode,ui):createSettlement(SEED);
-  const audio=makeAudio();state.sound=audio.play;
+  const audio=makeAudio();ui.muted=audio.muted;state.sound=audio.play;
   const render=makeRenderer(state,ui);
   const app={
     state,animationTime:3,
