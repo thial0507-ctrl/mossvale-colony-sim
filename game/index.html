@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#233b32">
+<link rel="icon" href="data:,">
+<title>Mossvale · A woodland colony sim</title>
+<style>
+:root{color-scheme:light;--pine:#263f34;--deep:#20352c;--ink:#30382c;--faint:#746e5b;--paper:#f1ecd9;--line:#c5bda1;--gold:#e5bd73;--sans:system-ui,-apple-system,"Segoe UI",sans-serif;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+body{margin:0;background:#22352d;color:var(--ink);font:14px var(--sans);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid #e8af4f;outline-offset:-3px}
+button:disabled{cursor:default}button:hover{filter:brightness(1.045)}button:active{transform:translateY(1px)}
+[hidden]{display:none!important}
+#app{height:100vh;height:100dvh;display:grid;grid-template-rows:68px minmax(0,1fr) 27px}
+header{display:flex;align-items:center;background:linear-gradient(105deg,#233d32,#304638 67%,#253b30);color:#f7edce;border-bottom:3px double #a39667;box-shadow:0 2px 5px #192b2580;z-index:3;padding:0 17px;gap:0}
+.brand{display:flex;align-items:center;gap:10px;padding-right:23px;border-right:1px solid #67725b;height:40px}
+.brand b{font:700 31px var(--serif);letter-spacing:-1.9px;color:#fbefd4}
+canvas.sprite, #panorama{image-rendering:pixelated;display:block;flex:none}
+#stock{display:flex;align-items:center;gap:clamp(9px,2.1vw,35px);padding:0 20px}
+.stat{display:flex;align-items:center;gap:8px;min-width:58px}.stat canvas{width:30px;height:30px}
+.stat small,.topRead small{font:600 9px var(--sans);letter-spacing:1.2px;color:#cbcbb1;text-transform:uppercase;display:block;line-height:15px}
+.stat b{font:700 20px var(--serif);font-variant-numeric:tabular-nums;line-height:22px}
+.spacer{flex:1}.topRead{display:flex;align-items:center;gap:8px;border-left:1px solid #647058;padding:0 17px}
+.topRead strong{font:700 18px var(--serif);white-space:nowrap}.topRead canvas{width:28px;height:28px}
+.iconButton{display:grid;place-items:center;border:1px solid #72816a;background:#354d3d;border-radius:3px;width:33px;height:33px;padding:4px}
+main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(222px,20.2vw,300px);gap:4px;background:#344a38;padding:5px 5px 0}
+#valley{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:4px}
+#mapWrap{min-height:0;position:relative;overflow:hidden;background:#829d5b;border:1px solid #77815a;box-shadow:0 1px 4px #102518;isolation:isolate}
+#map,#names{display:block;width:100%;height:100%;position:absolute;inset:0}
+#map{image-rendering:pixelated;touch-action:none}#names{pointer-events:none}
+.mapTag{position:absolute;top:13px;left:13px;display:flex;align-items:center;gap:8px;background:#263b30ed;color:#fff1cc;padding:6px 10px 6px 8px;border:1px solid #b3ad78;border-radius:3px;box-shadow:0 2px 0 #26352655;font:600 12px var(--serif);pointer-events:none}
+.mapTag time{padding-left:8px;border-left:1px solid #8a9275;color:#dddfc6;font:10px monospace}
+#compass{position:absolute;right:15px;top:12px;pointer-events:none;filter:drop-shadow(0 1px 2px #182e23)}
+#warning,#notice{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:3px;box-shadow:0 2px 6px #182b2466;padding:8px 13px;font-size:12px;pointer-events:none;z-index:4}
+#warning{top:12px;background:#863e32;color:#fff0cd;border:1px solid #ddb28a}#notice{bottom:15px;background:#293e32ed;color:#f6e7c4;border:1px solid #b2a270}
+#welcome,#endCard{position:absolute;left:20px;bottom:19px;width:300px;background:linear-gradient(121deg,#2b493a,#203b30);color:#efe8cc;border:1px solid #c7b27c;box-shadow:0 0 0 3px #2c4133,3px 6px 0 #293e324d,0 7px 15px #233a313b;padding:18px 21px 19px;z-index:5}
+#welcome:before,#endCard:before{content:'';position:absolute;inset:4px;border:1px solid #8d926a88;pointer-events:none}
+.welcomeTop{display:flex;align-items:center;gap:8px;color:#dbc490;font:600 9px var(--sans);letter-spacing:1.7px;text-transform:uppercase}
+#welcome h1,#endCard h1{font:700 39px/.98 var(--serif);letter-spacing:-1.9px;margin:7px 0 5px;color:#fff1d0}
+#welcome p,#endCard p{font:13px/1.4 var(--serif);color:#eadfc1;margin:6px 0 11px}
+.howto{margin:0 0 13px;padding:8px 0 0;border-top:1px solid #7e886657;font-size:11px;line-height:1.8;color:#dddcca}
+.howto b{color:#f8e7bd}
+.begin{width:100%;background:#e4bb72;border:1px solid #efcf96;box-shadow:inset 0 -2px #be9558;color:#263e31;padding:7px 11px;display:flex;align-items:center;justify-content:space-between;font:700 14px var(--serif);border-radius:2px}
+#planCard{position:absolute;bottom:14px;left:14px;width:233px;background:#f3ecd4f7;border:1px solid #5e6952;box-shadow:2px 3px 0 #333e2b66;padding:11px 13px;pointer-events:none}
+#planCard b{font:700 19px var(--serif)}#planCard p{font-size:11px;line-height:1.45;margin:4px 0 6px}.planHint{color:#516543;font-size:10px;font-weight:650}
+.blueprint{display:flex;align-items:center;gap:10px}.blueprint small{display:block;font-size:8px;letter-spacing:1px;text-transform:uppercase;color:#72755a}.blueprint .price{justify-content:flex-start}
+#shelf,aside{background-color:var(--paper);background-image:repeating-linear-gradient(0deg,transparent 0 3px,#b0a17a08 4px);border:1px solid #c5bf9f}
+#shelf{padding:7px 11px 9px;box-shadow:inset 0 1px #fff9e5}
+.shelfHead{display:flex;align-items:center;gap:7px;margin-bottom:6px}.shelfHead h2{font:700 17px var(--serif);margin:0;letter-spacing:-.35px}.shelfHead>span{font-size:10px;color:var(--faint)}
+#toggleBuild{background:transparent;border:0;display:flex;align-items:center;gap:5px;font:600 10px var(--sans);padding:1px 2px;margin-left:auto;color:#625e4b}
+kbd{display:inline-flex;align-items:center;justify-content:center;font:10px var(--sans);min-width:16px;height:16px;border:1px solid #b7b095;border-bottom-width:2px;border-radius:3px;padding:0 3px;color:#6a674f;background:#ede9d6}
+#plans{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.placing #shelf{position:relative;z-index:2}.placing .shelfHead{margin-bottom:0}.placing #plans{position:absolute;bottom:calc(100% + 12px);left:12px;right:12px;padding:7px;background:#ede7d0;border:1px solid #6e7659;box-shadow:0 0 0 2px #d7d0b3,2px 5px 0 #3a4b344f}.placing #planCard{bottom:97px}
+.plan{position:relative;display:grid;grid-template-columns:36px 1fr;align-items:center;justify-items:start;gap:4px;text-align:left;background:linear-gradient(#faf5df,#eae3ca);border:1px solid #bcb497;box-shadow:inset 1px 1px #fff9e7,0 1px #b6af94;border-radius:3px;min-width:0;min-height:55px;padding:5px}
+.plan.active{background:#d7e2bc;border-color:#647750;box-shadow:inset 0 0 0 1px #8a9b6c}.plan kbd{position:absolute;top:3px;left:4px;height:auto;min-width:0;padding:0;border:0;background:transparent;color:#817960;font:9px monospace}
+.plan .art{width:36px;height:36px}.plan strong{display:block;font:700 12px var(--serif)}
+.price{display:flex;align-items:center;gap:2px;font:600 10px var(--sans);color:#625d49;margin-top:2px}.price canvas{width:12px;height:12px}.price .insufficient{color:#9b543f}
+aside{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#vista{height:clamp(79px,12vh,112px);position:relative;flex:none;overflow:hidden;border-bottom:2px solid #807e58;background:#a9b694}
+#panorama{width:100%;height:100%}.vistaText{position:absolute;left:13px;bottom:8px;color:#fff0cd;text-shadow:0 2px #1f362c,1px 0 #213b2e}.vistaText small{font:600 8px var(--sans);letter-spacing:1.5px;text-transform:uppercase;color:#dfdec1}.vistaText h2{font:700 25px/1.03 var(--serif);letter-spacing:-1px;margin:2px 0}
+#inspection{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#b3ad90 transparent}
+.section{padding:12px 14px;border-bottom:1px solid var(--line)}
+.sectionTitle,.rowBetween{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.sectionTitle{margin-bottom:7px}.sectionTitle h3{display:flex;align-items:center;gap:7px;margin:0;font:700 18px var(--serif);letter-spacing:-.4px}
+.quiet{font-size:10px;color:var(--faint)}.beds{display:flex;align-items:center;gap:3px;color:#69745a;font:600 10px var(--sans)}
+.resident{width:100%;border:0;border-bottom:1px solid #d9d2ba;background:transparent;display:flex;align-items:center;gap:9px;padding:4px 1px;text-align:left}.resident:last-child{border-bottom:0}.resident:hover{background:#dddcc2}
+.portrait{background:#dedcc3;border:1px solid #c4c0a2;box-shadow:inset 0 -2px #babc9b;width:31px;height:31px;border-radius:3px}
+.personText{flex:1}.personText b{font:700 14px/1.12 var(--serif);display:block}.personText small{font-size:10px;color:#686956;display:block;line-height:1.45}
+.statusDot{width:6px;height:6px;background:#809053;border-radius:50%;box-shadow:0 0 0 2px #d9ddbf;margin:0 4px}
+.invite{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:7px;padding:5px 7px;border:1px solid #9ca788;border-radius:2px;background:#dce3c8;font:600 12px var(--serif)}.invite small{font:10px var(--sans)}.invite:disabled{opacity:.6}
+.entry{display:grid;grid-template-columns:17px 1fr;gap:7px;margin:8px 0 0;line-height:1.45;font-size:11px}.entry small{display:block;font:600 8px var(--sans);letter-spacing:.8px;color:#817b63;text-transform:uppercase;margin-bottom:1px}
+.entry .sprite{margin-top:2px}.stockTitle{font-size:11px}.track{height:6px;border:1px solid #bbbb9e;background:#d7d3b9;border-radius:2px;overflow:hidden;margin:7px 0}.track i{display:block;height:100%;background:#829253}
+.detail{padding:13px 14px}.detail .back{padding:2px 0;background:none;border:0;color:#586b50;font-size:11px;margin-bottom:13px}.detail h3{font:700 27px var(--serif);margin:4px 0}.detail p{font-size:12px;line-height:1.55}
+.detailTop{display:flex;align-items:center;gap:10px}.detailTop canvas{border:1px solid #bcb99a;background:#dedbc3}.detail dl{margin:15px 0}.detail dt{font-size:9px;letter-spacing:1px;color:#78765d;text-transform:uppercase;margin-top:14px}.detail dd{margin:3px 0;font:700 15px var(--serif)}
+#timeControls{display:flex;align-items:center;gap:3px;flex:none;border-top:1px solid var(--line);padding:10px 12px;background:#e4dfc8}#timeControls label{font:700 13px var(--serif);margin-right:auto}
+.timeButton{background:#eee9d5;border:1px solid #b3ae92;min-width:28px;height:25px;font:600 11px var(--sans);border-radius:2px;padding:2px 5px}.timeButton.on{background:#425d43;border-color:#40563c;color:#fff1d1}
+footer{display:flex;align-items:center;gap:14px;color:#d5d7bd;background:#2b3e32;padding:0 12px;font:10px var(--sans);white-space:nowrap;border-top:1px solid #6c795d}footer b{color:#f2e6c2;font-weight:650}#terrainName{margin-left:auto;color:#dce3c9}
+@media(min-width:1450px){#app{grid-template-rows:76px minmax(0,1fr) 30px}.section{padding:16px 18px}.resident{padding:6px 1px}.plan{min-height:64px}}
+@media(max-width:1130px){.brand{padding-right:12px}.brand b{font-size:28px}#stock{gap:12px;padding:0 12px}.topRead{padding:0 10px}.plan{grid-template-columns:1fr;justify-items:center;gap:0;text-align:center;padding:2px}.plan .art{width:30px;height:30px}.price{justify-content:center}.section{padding:9px 11px}.plan strong{font-size:12px}header{padding:0 10px}}
+@media(max-height:720px){#app{grid-template-rows:54px minmax(0,1fr) 23px}#vista{height:71px}.section{padding:8px 11px}.resident{padding:3px 1px}.portrait{width:26px;height:26px}.sectionTitle{margin-bottom:4px}#shelf{padding-top:5px;padding-bottom:6px}#welcome{padding:14px 17px}.entry{margin-top:5px}}
+@media(max-width:850px){main{grid-template-columns:minmax(0,1fr) 186px}.topRead{padding:0 6px}.topRead canvas{width:21px;height:21px}.brand b{font-size:23px}.brand canvas{width:26px;height:26px}#stock{gap:7px;padding:0 8px}.stat{gap:4px;min-width:42px}.stat canvas{width:22px;height:22px}.stat small,.topRead small{font-size:8px;letter-spacing:.4px}.topRead strong{font-size:14px}#welcome{width:252px;left:12px;bottom:12px}.shelfHead>span{display:none}.sectionTitle h3{font-size:16px}.plan{min-height:48px}footer{gap:8px}}
+@media(max-width:660px){main{grid-template-columns:minmax(0,1fr)}aside{display:none}body.inspect aside{display:flex;position:absolute;right:6px;top:61px;width:190px;max-height:65vh;z-index:6}header{gap:4px;padding:0 5px}.brand{padding:0 4px;border:0}.brand b{font-size:17px}.brand canvas{display:none}.stat{min-width:0}.stat canvas{width:18px;height:18px}.stat b{font-size:15px}#stock{gap:5px;padding:0}.topRead canvas{display:none}.topRead{gap:2px;padding:0 4px}.topRead strong{font-size:12px}.iconButton{width:25px;height:25px}#terrainName,footer .extra{display:none}.plan .art{width:24px;height:24px}.plan strong{font-size:10px}#plans{gap:2px}#shelf{padding:5px}.mapTag{top:8px;left:8px}#welcome{max-width:82%}#notice{max-width:90%;white-space:normal}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="brand"><canvas class="sprite" data-icon="crest" width="38" height="40"></canvas><b>Mossvale</b></div>
+  <div id="stock" aria-label="Colony resources"></div><div class="spacer"></div>
+  <div class="topRead"><canvas class="sprite" data-icon="season" width="28" height="28"></canvas><div><small id="season">Spring</small><strong id="day">Day 01</strong></div></div>
+  <div class="topRead"><canvas class="sprite" data-icon="morale" width="28" height="28"></canvas><div><small>Morale</small><strong id="morale">Content</strong></div></div>
+  <button class="iconButton" id="mute" title="Toggle sound (M)" aria-label="Toggle sound"><canvas class="sprite" data-icon="sound" width="22" height="22"></canvas></button>
+</header>
+<main>
+  <section id="valley" aria-label="Settlement map and construction">
+    <div id="mapWrap">
+      <canvas id="map" width="960" height="672" aria-label="Fern Hollow settlement map"></canvas><canvas id="names" aria-hidden="true"></canvas>
+      <div class="mapTag"><canvas class="sprite" data-icon="sun" width="16" height="16"></canvas><span id="light">Morning</span><time id="clock">08:00</time></div>
+      <canvas id="compass" class="sprite" data-icon="compass" width="30" height="42"></canvas>
+      <div id="warning" role="status" hidden>Low food · Less than one day of rations</div><div id="notice" role="status" hidden></div>
+      <div id="welcome" role="dialog" aria-labelledby="gameTitle">
+        <div class="welcomeTop"><canvas class="sprite" data-icon="sprig" width="19" height="16"></canvas> A woodland colony sim</div>
+        <h1 id="gameTitle">Mossvale</h1><p>Guide six settlers through their first winter.</p>
+        <div class="howto"><b>Click a settler</b> to inspect, then the land to order.<br><b>1–7</b> choose a building · <b>Space</b> pauses time.</div>
+        <button class="begin" id="begin">Click to begin <span aria-hidden="true">▸</span></button>
+      </div>
+      <div id="endCard" role="dialog" hidden><h1>Winter’s echo</h1><p id="endText"></p><button class="begin" id="restart">Restart <span>↻</span></button></div>
+      <div id="planCard" hidden></div>
+    </div>
+    <section id="shelf" aria-label="Build menu"><div class="shelfHead"><canvas class="sprite" data-icon="build" width="19" height="19"></canvas><h2>Construction</h2><span>Choose a building</span><button id="toggleBuild"><kbd>B</kbd><span>Hide</span> <b>⌄</b></button></div><div id="plans"></div></section>
+  </section>
+  <aside aria-label="Settlement information">
+    <div id="vista"><canvas id="panorama" width="256" height="96"></canvas><div class="vistaText"><small>Your settlement</small><h2>Fern Hollow</h2></div></div>
+    <div id="inspection"></div>
+    <div id="timeControls"><label>Time</label><button class="timeButton" id="pause" title="Pause or resume (Space)" aria-label="Pause or resume">Ⅱ</button><button class="timeButton" data-speed="1" title="Normal speed (Shift+1)">1×</button><button class="timeButton" data-speed="2" title="Double speed (Shift+2)">2×</button><button class="timeButton" data-speed="3" title="Triple speed (Shift+3)">3×</button></div>
+  </aside>
+</main>
+<footer><span><b>Click</b> Select / order</span><span><b>1–7</b> Build</span><span><b>B</b> Build menu</span><span><b>Esc</b> Cancel</span><span class="extra"><b>Space</b> Pause</span><span class="extra"><b>Shift + 1–3</b> Speed</span><span id="terrainName">Fern Hollow · Valley floor</span></footer>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

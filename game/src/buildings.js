@@ -1,0 +1,70 @@
+import { PLANS, WIDTH, HEIGHT } from './config.js';
+import { buildingAt, tileAt, passable, route, fertileAt } from './world.js';
+import { canPay, spend } from './resources.js';
+
+export function erect(s,type,x,y,built=true) {
+  const {w,h,work}=PLANS[type];
+  const b={id:s.nextId++,type,x,y,w,h,work:built?work:0,built,growth:built?.84:0,harvestRemainder:0};
+  s.buildings.push(b);
+  s.world.objects=s.world.objects.filter(o=>!(o.x>=x && o.x<x+w && o.y>=y && o.y<y+h));
+  s.revision++;
+  return b;
+}
+export const finished = (s,type) => s.buildings.filter(b=>b.built && b.type===type);
+export const beds = s => finished(s,'House').length*3;
+export function entrance(s,b,from) {
+  const spots=[];
+  for (let x=b.x; x<b.x+b.w; x++) {
+    spots.push({x:x+.5,y:b.y+b.h+.5},{x:x+.5,y:b.y-.5});
+  }
+  for (let y=b.y; y<b.y+b.h; y++) spots.push({x:b.x-.5,y:y+.5},{x:b.x+b.w+.5,y:y+.5});
+  const valid=spots.filter(p=>passable(s,Math.floor(p.x),Math.floor(p.y)));
+  if (from) valid.sort((a,c)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(c.x-from.x,c.y-from.y));
+  return valid[0];
+}
+export function placement(s,type,x,y) {
+  const {w,h,cost}=PLANS[type];
+  if (x<0 || y<0 || x+w>WIDTH || y+h>HEIGHT) return 'Outside the valley';
+  for (let j=y;j<y+h;j++) for (let i=x;i<x+w;i++) {
+    const t=tileAt(s.world,i,j);
+    if (t.type==='water' || t.bridge) return 'Keep the waterway clear';
+    if (buildingAt(s.buildings,i+.5,j+.5)) return 'Already occupied';
+  }
+  if (s.people.some(p=>p.x>=x && p.x<x+w && p.y>=y && p.y<y+h)) return 'A settler is standing here';
+  if (s.world.objects.some(o=>o.x>=x && o.y>=y && o.x<x+w && o.y<y+h &&
+      (o.kind==='oak' || o.kind==='pine' || (o.kind==='rock' && type!=='Quarry')))) return 'Needs open ground';
+  if (!canPay(s.stock,cost)) return 'More supplies needed';
+  const plan={x,y,w,h}, worker=s.people.find(p=>p.job==='Builder')||s.people[0];
+  const entry=entrance(s,plan,worker);
+  if (!worker || !entry || !route(s,worker,entry)) return 'No route to this site';
+  return '';
+}
+export function layFoundation(s,type,x,y) {
+  const error=placement(s,type,x,y);
+  if (error) return error;
+  spend(s.stock,PLANS[type].cost);
+  erect(s,type,x,y,false);
+  s.log(type+' construction ordered.','build');
+  return '';
+}
+export function buildStep(s,b,dt) {
+  if (b.built) return true;
+  b.work+=dt;
+  if (b.work<PLANS[b.type].work) return false;
+  b.built=true; b.work=PLANS[b.type].work;
+  s.revision++; s.log(b.type+' completed.','build'); s.sound('complete');
+  return true;
+}
+export function growCrops(s,dt) {
+  const wells=finished(s,'Well');
+  for (const farm of finished(s,'Farm')) {
+    const watered=wells.some(w=>Math.hypot(w.x-farm.x,w.y-farm.y)<10);
+    farm.growth=Math.min(1,farm.growth+dt/(watered?60:100));
+  }
+}
+export function reap(s,farm) {
+  const rich=fertileAt(farm.x+farm.w/2,farm.y+farm.h/2);
+  const crop=(rich?6:4)*(s.season==='Winter'?.25:1)+farm.harvestRemainder;
+  farm.harvestRemainder=crop%1; farm.growth=.04;
+  return Math.floor(crop);
+}
