@@ -22,6 +22,37 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+function failPreflight(reason: string): never {
+  console.error(`Mossvale pre-flight failed. ${reason}`);
+  process.exit(1);
+}
+
+function sourceFiles(directory: string) {
+  if (!lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) {
+    failPreflight(`Expected a source directory at ${directory}.`);
+  }
+  return readdirSync(directory, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile());
+}
+
+const gameDir = join(here, 'game');
+const gameFiles = sourceFiles(gameDir);
+if (!gameFiles.some(file => file.parentPath === gameDir && file.name === 'index.html')) {
+  failPreflight('The entry page game/index.html is missing.');
+}
+if (!gameFiles.some(file => file.name.endsWith('.js'))) {
+  failPreflight('Expected at least one .js module under game/.');
+}
+
+const shotsDir = join(here, 'screenshots');
+const shotFiles = sourceFiles(shotsDir);
+const imageCount = shotFiles.filter(file =>
+  file.parentPath === shotsDir && !file.name.startsWith('.') && /\.(?:jpe?g|png)$/i.test(file.name)
+).length;
+if (imageCount < 3 || imageCount > 4) {
+  failPreflight(`Expected 3 or 4 .jpg, .jpeg or .png images in screenshots/. Found ${imageCount}.`);
+}
+console.log(`Mossvale pre-flight passed for game/index.html, game/ modules and ${imageCount} screenshots.`);
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
@@ -39,10 +70,10 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
-  writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
+  const dossierPath = join(out, 'dossier.json');
+  writeFileSync(dossierPath, buildDossier(out, caps));
+  const dossierBytes = lstatSync(dossierPath).size;
+  console.log(`Copied ${gameFiles.length} files from game/ and ${shotFiles.length} from screenshots/. Wrote dossier.json (${dossierBytes} bytes).`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
