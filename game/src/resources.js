@@ -89,7 +89,7 @@ export function supplyWarning(s) {
     return {text:'Short of firewood · '+heatCost(s)+' needed at 20:00',action:'Assign woodcutter',role:'Woodcutter'};
   if(s.season==='Autumn' && left<=2 && food<dailyRations(s,'Winter',5))
     return {text:'Winter in '+left+'d · '+food+' of '+dailyRations(s,'Winter',5)+' rations stored',action:'Plan bakery',plan:'Bakery'};
-  if(food<=3*r) {
+  if(food<=(s.day===1?2.5:3)*r) {
     const days=Math.floor(10*food/r)/10;
     if(winter && s.stock.Flour>=2 && s.stock.Wood>=1 && s.buildings.some(b=>b.built && b.type==='Bakery') && !s.people.some(p=>p.job==='Cook'))
       return {text:'Frozen fields · '+s.stock.Flour+' flour awaiting a cook',action:'Assign cook',role:'Cook'};

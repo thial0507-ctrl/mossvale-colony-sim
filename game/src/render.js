@@ -1,7 +1,7 @@
 import { WIDTH, HEIGHT, TILE, RESOURCES, PLANS, PEOPLE, LEDGER, RECIPES, MORALE_PACE, SEASONS } from './config.js';
 import { mulberry32, hash, noise, clamp } from './random.js';
 import { BRIDGE_Y, streamX, streamDistance, trailLines, fertileAt, groundNoise, tileAt, buildingAt } from './world.js';
-import { beds, finished, placement } from './buildings.js';
+import { beds, finished, placement, refundFor } from './buildings.js';
 import { dailyRations, dailyFlow, provisions, heatCost, supplyWarning } from './resources.js';
 import { timeText, daylight } from './sim.js';
 
@@ -849,7 +849,7 @@ function panel(s,ui) {
     if(b.built && RECIPES[b.type])detail=batchStatus(s,b).text;
     const last=b.built && b.type==='Storage' && finished(s,'Storage').length===1;
     const remove='<button class="remove" data-demolish '+(last?'disabled':'')+'>'+(b.built?'Demolish':'Cancel foundation')+'</button>';
-    const refund=Object.entries(PLANS[b.type].cost).map(([kind,v])=>(b.built?v/2:v)+' '+kind.toLowerCase()).join(' · ');
+    const refund=refundFor(b).map(([kind,amount])=>amount+' '+kind.toLowerCase()).join(' · ');
     return '<div class="detail">'+back+'<div class="detailTop">'+icon(b.type,52)+'<h3>'+b.type+'</h3></div><p>'+PLANS[b.type].purpose+'</p><dl><dt>Status</dt><dd>'+detail+'</dd></dl>'+remove+'<p class="quiet">'+(last?'Keep one storehouse for deliveries.':'Refund · '+refund)+'</p></div>';
   }
   const goal=dailyRations(s,'Winter',5),ratio=Math.min(100,100*provisions(s)/Math.max(1,goal));
@@ -956,13 +956,13 @@ export function makeRenderer(s,ui) {
     $('categories').hidden=!ui.buildOpen;
     for(const tab of $('categories').children)tab.setAttribute('aria-pressed',String(ui.category===tab.dataset.category));
     for(const btn of $('plans').children){btn.hidden=ui.category!=='All' && LEDGER[btn.dataset.plan][0]!==ui.category;btn.classList.toggle('active',btn.dataset.plan===ui.plan);btn.setAttribute('aria-pressed',String(btn.dataset.plan===ui.plan));}
-    for(const amt of document.querySelectorAll('[data-need]'))amt.classList.toggle('insufficient',s.stock[amt.dataset.need]<Number(amt.dataset.cost));
     $('planCard').hidden=!ui.plan;
     if(ui.plan && ui.plan!==lastPlan){
       const b=PLANS[ui.plan];
       $('planCard').innerHTML='<div class="blueprint">'+icon(ui.plan,46)+'<div><small>Building plan</small><b>'+ui.plan+'</b>'+price(b.cost)+'</div></div><p>'+b.purpose+'</p><div class="planHint">Click to place &nbsp; · &nbsp; Esc to cancel</div>';paintIcons($('planCard'),s);
     }
     lastPlan=ui.plan;
+    for(const amt of document.querySelectorAll('[data-need]'))amt.classList.toggle('insufficient',s.stock[amt.dataset.need]<Number(amt.dataset.cost));
     for(const btn of document.querySelectorAll('[data-speed]'))btn.classList.toggle('on',!s.paused && +btn.dataset.speed===s.speed);
     $('pause').classList.toggle('on',s.paused);$('pause').textContent=s.paused?'▶':'Ⅱ';
     $('mute').setAttribute('aria-pressed',String(ui.muted));

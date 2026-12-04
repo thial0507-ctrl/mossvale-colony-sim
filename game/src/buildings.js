@@ -62,11 +62,14 @@ export function layFoundation(s,type,x,y) {
   s.log(type+' construction ordered.','build');
   return '';
 }
+export function refundFor(b) {
+  return Object.entries(PLANS[b.type].cost).map(([kind,cost])=>[kind,b.built?Math.floor(cost/2):cost]);
+}
 export function demolish(s,b) {
   if (!s.buildings.includes(b) || (b.built && b.type==='Storage' && finished(s,'Storage').length===1)) return false;
   for (const p of s.people) if (p.target===b) releaseMaterials(s,p);
   releaseMaterials(s,b);
-  for (const [kind,cost] of Object.entries(PLANS[b.type].cost)) changeStock(s,kind,b.built?cost/2:cost,'Salvage');
+  for (const [kind,amount] of refundFor(b)) changeStock(s,kind,amount,'Salvage');
   s.buildings.splice(s.buildings.indexOf(b),1); s.revision++;
   s.log(b.type+(b.built?' dismantled.':' foundation cancelled.'),'build');
   return true;

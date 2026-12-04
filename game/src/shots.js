@@ -54,7 +54,7 @@ export function stageShot(mode,ui) {
   const end=((day-1)+(hour-8)/24)*DAY_SECONDS;
   while(s.elapsed<end && !s.over && !s.victory){
     manage(s);
-    if(mode==='dusk' && s.day>=11 && !cookReassigned){
+    if(mode==='dusk' && s.day>=13 && !cookReassigned){
       assignJob(s,s.people.find(p=>p.job==='Cook'),'Woodcutter');
       cookReassigned=true;
     }
@@ -70,5 +70,6 @@ export function stageShot(mode,ui) {
     if(mode==='cover'){ui.zoom=1.1;ui.focus={x:21,y:13};}
     if(mode==='work'){ui.zoom=1.45;ui.focus={x:23,y:14};ui.personId=cook.id;}
   }
+  s.paused=false;
   return s;
 }

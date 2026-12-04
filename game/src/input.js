@@ -19,7 +19,7 @@ export function bindInput(app,ui,audio) {
     audio.unlock('birds');
     ui.welcome=false;app.state.paused=false;app.refresh();return true;
   }
-  function cancel(){ui.plan=null;ui.personId=null;ui.buildingId=null;ui.marker=null;ui.visiting=false;}
+  function cancel(){ui.plan=null;ui.personId=null;ui.buildingId=null;ui.marker=null;}
   function pickPlan(plan){
     if(app.state.over || app.state.victory)return;
     cancel();ui.buildOpen=true;if(ui.category!=='All')ui.category=LEDGER[plan][0];ui.plan=plan;audio.play('click');app.refresh();
@@ -52,7 +52,9 @@ export function bindInput(app,ui,audio) {
       const person=box?s.people.find(p=>p.id===box.id):s.people.filter(p=>Math.abs(x-p.x)<.5 && y>p.y-1.05 && y<p.y+.24).sort((a,b)=>b.y-a.y)[0];
       const building=buildingAt(s.buildings,x,y);
       const selected=s.people.find(p=>p.id===ui.personId);
-      if(s.events.guests.some(v=>Math.hypot(v.x-x,v.y-.4-y)<.85)){cancel();ui.visiting=true;app.refresh();return;}
+      if(s.events.guests.some(v=>Math.hypot(v.x-x,v.y-.4-y)<.85)){
+        cancel();notice('Welcome a wayfarer with a free bed and 6 food');app.refresh();return;
+      }
       if(person){selectPerson(person.id);return;}
       if(building && (!selected || building.built)){cancel();ui.buildingId=building.id;audio.play('click');}
       else if(selected){
@@ -77,7 +79,7 @@ export function bindInput(app,ui,audio) {
     const goal=e.target.closest('[data-goal]')?.dataset.goal;
     if(goal==='farm' || goal==='house')pickPlan(goal==='farm'?'Farm':'House');
     if(goal==='farmer'){
-      const p=app.state.people.find(p=>p.job==='Farmer') || app.state.people[0];
+      const p=app.state.people.find(p=>p.job==='Miner') || app.state.people.find(p=>p.job!=='Farmer');
       if(p){selectPerson(p.id);notice('Choose Farmer under Assign job');}
     }
   });

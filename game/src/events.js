@@ -33,8 +33,8 @@ export function decide(s,index){
   switch(name){
     case 'Wayfarers at the Bridge':
       if(index===0){if(!acceptWayfarer(s))return false;}
-      else changeStock(s,'Wood',4,'Travelers’ gift');
-      e.guests=[];break;
+      else {changeStock(s,'Wood',4,'Travelers’ gift');e.guests=[];}
+      break;
     case 'Early Frost':
       if(index===0)spend(s,{Stone:3},'Banked hearth');
       else s.frostNight=s.day;
@@ -44,7 +44,8 @@ export function decide(s,index){
       else changeStock(s,'Wood',8,'Storm timber');
       break;
   }
-  const message=options[name][index];e.decision=null;
+  const waiting=name==='Wayfarers at the Bridge' && e.guests.length;
+  const message=options[name][index]+(waiting?' · A traveler waits at the bridge.':'');e.decision=null;
   e.banner={name,message,until:s.elapsed+8};
   s.log(name+' · '+message,'decision');
   return true;
@@ -59,6 +60,7 @@ export function newDayEvent(s) {
   const oldest=Math.min(...pool.map(key=>e.seen[key]||0));
   const choices=pool.filter(key=>(e.seen[key]||0)===oldest);
   const name=choices.includes('Autumn Rain')?'Autumn Rain':choices[Math.floor(e.random()*choices.length)];
+  if(e.guests.length)s.log('The remaining traveler left the bridge.','home');
   e.seen[name]=s.day; e.guests=[];
   let message,icon;
   switch (name) {

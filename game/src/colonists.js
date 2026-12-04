@@ -7,7 +7,7 @@ const STARTS=[[12.9,9.8],[27.2,20.5],[32.4,14.9],[16,14.3],[21.3,13.6],[16.3,18.
 export function createPeople() {
   return PEOPLE.map(([name,job,coat,skin,hair],i)=>({
     id:i,name,job,coat,skin,hair,x:STARTS[i][0],y:STARTS[i][1],facing:i%2?1:-1,
-    hunger:16+i*2,famished:0,cargo:null,phase:'idle',task:'Settling in',action:'',
+    hunger:16+i*2,famished:0,householdFirst:true,cargo:null,phase:'idle',task:'Settling in',action:'',
     target:null,path:[],reserved:0,timer:0,beat:i*.72,revision:0
   }));
 }
@@ -52,7 +52,7 @@ function idle(p,text,seconds=2) {
 export function assignJob(s,p,job) {
   const role=PEOPLE.find(a=>a[1]===job);
   if (!role) return;
-  if(job==='Farmer')s.tutorial.farmer=true;
+  if(job==='Farmer' && p.job!==job)s.tutorial.farmer=true;
   releaseMaterials(s,p); p.job=job; p.coat=role[2]; p.order=null;
   idle(p,'Assigned as '+job,.2);
 }
@@ -75,7 +75,8 @@ function chooseTask(s,p) {
   }
   if (p.job==='Cook' && p.householdFirst) {
     if (!s.cooked && toBuilding(s,p,depot,'cook','Preparing supper',4)) return;
-    if (!s.hearth && toBuilding(s,p,nearest(p,finished(s,'House'))[0],'hearth','Tending the hearth',5)) return;
+    const coldNight=s.season==='Winter' || s.frostNight===s.day;
+    if (coldNight && !s.hearth && toBuilding(s,p,nearest(p,finished(s,'House'))[0],'hearth','Tending the hearth',5)) return;
   }
   const builder=p.job==='Builder' || !s.people.some(q=>q.job==='Builder');
   if (builder) for (const site of nearest(p,s.buildings.filter(b=>!b.built))) {
