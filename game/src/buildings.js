@@ -1,6 +1,6 @@
-import { PLANS, WIDTH, HEIGHT } from './config.js';
+import { PLANS, RECIPES, WIDTH, HEIGHT } from './config.js';
 import { buildingAt, tileAt, passable, reachable, fertileAt } from './world.js';
-import { canPay, spend, releaseWood } from './resources.js';
+import { canPay, spend, releaseMaterials, changeStock, reserveBatch, produce, floatText } from './resources.js';
 
 export function erect(s,type,x,y,built=true) {
   const {w,h,work}=PLANS[type];
@@ -56,15 +56,17 @@ export function placement(s,type,x,y) {
 export function layFoundation(s,type,x,y) {
   const error=placement(s,type,x,y);
   if (error) return error;
-  spend(s.stock,PLANS[type].cost);
+  spend(s,PLANS[type].cost,'Construction');
   erect(s,type,x,y,false);
+  if(type==='Farm')s.tutorial.farm=true;
   s.log(type+' construction ordered.','build');
   return '';
 }
 export function demolish(s,b) {
   if (!s.buildings.includes(b) || (b.built && b.type==='Storage' && finished(s,'Storage').length===1)) return false;
-  for (const p of s.people) if (p.target===b) releaseWood(s,p);
-  for (const [kind,cost] of Object.entries(PLANS[b.type].cost)) s.stock[kind]+=b.built?cost/2:cost;
+  for (const p of s.people) if (p.target===b) releaseMaterials(s,p);
+  releaseMaterials(s,b);
+  for (const [kind,cost] of Object.entries(PLANS[b.type].cost)) changeStock(s,kind,b.built?cost/2:cost,'Salvage');
   s.buildings.splice(s.buildings.indexOf(b),1); s.revision++;
   s.log(b.type+(b.built?' dismantled.':' foundation cancelled.'),'build');
   return true;
@@ -74,6 +76,7 @@ export function buildStep(s,b,dt) {
   b.work+=dt;
   if (b.work<PLANS[b.type].work) return false;
   b.built=true; b.work=PLANS[b.type].work;
+  if(b.type==='House')s.tutorial.house=true;
   s.revision++; s.log(b.type+' completed.','build'); s.sound('complete');
   return true;
 }
@@ -90,4 +93,21 @@ export function reap(s,farm) {
   const crop=(rich?6:4)*(s.season==='Winter'?.25:1)+farm.harvestRemainder;
   farm.harvestRemainder=crop%1; farm.growth=.04;
   return Math.floor(crop);
+}
+
+export function millGrain(s,dt) {
+  const recipe=RECIPES.Windmill;
+  for(const mill of finished(s,'Windmill')){
+    if(!mill.reserved){
+      // Without an oven, keep at most one batch of flour.
+      if(!finished(s,'Bakery').length && s.stock.Flour>=recipe.amount)continue;
+      if(!reserveBatch(s,mill,'Windmill'))continue;
+      mill.remaining=recipe.time;
+    }
+    mill.remaining-=dt;
+    if(mill.remaining>0)continue;
+    mill.reserved=null;
+    produce(s,recipe.kind,recipe.amount,'Windmill');
+    floatText(s,mill,'+'+recipe.amount+' Flour','Flour');
+  }
 }

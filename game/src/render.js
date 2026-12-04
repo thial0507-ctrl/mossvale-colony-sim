@@ -1,9 +1,13 @@
-import { WIDTH, HEIGHT, TILE, RESOURCES, PLANS, PEOPLE } from './config.js';
+import { WIDTH, HEIGHT, TILE, RESOURCES, PLANS, PEOPLE, LEDGER, RECIPES, MORALE_PACE, SEASONS } from './config.js';
 import { mulberry32, hash, noise, clamp } from './random.js';
 import { BRIDGE_Y, streamX, streamDistance, trailLines, fertileAt, groundNoise, tileAt, buildingAt } from './world.js';
 import { beds, finished, placement } from './buildings.js';
-import { dailyRations } from './resources.js';
+import { dailyRations, dailyFlow, provisions, heatCost, supplyWarning } from './resources.js';
 import { timeText, daylight } from './sim.js';
+
+import { workVerb, personalNeed } from './colonists.js';
+import { choiceAvailable } from './events.js';
+import { ranks, nextMilestone } from './milestones.js';
 
 const W=WIDTH*TILE, H=HEIGHT*TILE;
 const timber='#694b33';
@@ -344,8 +348,55 @@ function torch(g,w,h,t,lit) {
   box(g,cx-4,y-19,8,5,'#525a48');box(g,cx-3,y-19,6,2,'#ae9261');
   if(lit){const a=Math.sin(t*8+cx)*2;poly(g,[cx-3,y-19,cx-3,y-24,cx-1,y-23,cx+a,y-30,cx+4,y-22,cx+2,y-19],'#ec9944');box(g,cx-1,y-24,3,6,'#ffe4a1');}
 }
+function windmill(g,w,h,t) {
+  const x=w/2,y=23;
+  oval(g,x,h-7,28,6,'#778353');
+  poly(g,[x-16,h-8,x-11,20,x+12,19,x+20,h-8],'#8a795e');
+  poly(g,[x-13,h-10,x-9,21,x+4,20,x+7,h-10],'#e0c89e');
+  for(let j=28;j<61;j+=8){box(g,x-10,j,19,2,'#bbab89');box(g,x-4+j%5,j,1,6,'#ad9b7b');}
+  poly(g,[x-17,22,x-5,9,x+6,8,x+18,22],'#554d41');
+  line(g,x-15,20,x-4,9,'#a78462',2);
+  box(g,x-3,h-23,9,15,'#604c39');windowPane(g,x+6,31,5,7);
+  barrel(g,x+18,h-7);
+  for(let k=0;k<4;k++){
+    const a=t*.7+k*Math.PI/2+.45,dx=Math.cos(a),dy=Math.sin(a);
+    const point=(r,b)=>[x+r*dx-b*dy,y+r*dy+b*dx];
+    poly(g,[...point(7,1),...point(25,1),...point(24,8),...point(10,6)],'#765f47');
+    poly(g,[...point(9,2),...point(24,2),...point(23,7),...point(11,5)],'#f0deb0');
+    line(g,...point(0,0),...point(27,0),'#654f36',2);
+    for(const r of [13,19])line(g,...point(r,1),...point(r,6),'#b9a780');
+  }
+  oval(g,x,y,3,3,'#d9ac69');
+}
+function bakery(g,w,h,t) {
+  const y=h-33;
+  box(g,5,y,w-11,24,'#a5664f');box(g,7,y+1,w-16,21,'#cd946f');
+  chimney(g,w-15,y-29);roof(g,5,y-1,w-13,18,'thatch',409);
+  for(let j=4;j<19;j+=5)for(let i=8+(j%2)*3;i<w-9;i+=9)box(g,i,y+j,6,2,'#ab745b');
+  windowPane(g,11,y+5,11,11);
+  oval(g,w-26,h-13,17,14,'#8e6d54');box(g,w-43,h-16,35,10,'#a88567');
+  oval(g,w-26,h-13,12,10,'#553e33');box(g,w-38,h-13,25,7,'#503b30');
+  for(let i=0;i<5;i++){const x=w-36+i*4,f=4+Math.sin(t*3+i)*2;box(g,x,h-11-f,4,f+4,'#e78947');box(g,x+1,h-9-f/2,2,3+f/2,'#ffce77');}
+  box(g,w-43,h-6,35,3,'#766c5b');box(g,4,h-12,23,3,'#795a3e');
+  for(const x of [9,18]){oval(g,x,h-15,5,3,'#d8a05b');line(g,x-2,h-16,x,h-18,'#f0ca83');}
+}
+function villageHall(g,w,h) {
+  box(g,3,h-9,w-6,6,'#8a8b77');box(g,7,40,w-14,h-47,'#d1bd91');
+  for(const x of [8,30,62,w-11])box(g,x,38,3,25,timber);
+  roof(g,5,40,w-12,18,'slate',902);
+  windowPane(g,15,47,8,9);windowPane(g,w-27,47,9,9);
+  box(g,36,19,21,45,'#b19972');box(g,39,20,14,42,'#e0caa0');
+  box(g,40,16,11,16,'#4c5143');oval(g,45,25,4,3,'#d5ab60');box(g,44,20,3,6,'#c7a467');
+  poly(g,[32,19,46,2,60,19],'#4a5e58');line(g,33,18,46,2,'#a3afa0',2);
+  box(g,46,-6,2,10,'#694e3b');poly(g,[48,-6,61,-5,56,-2,48,0],'#be7650');
+  box(g,40,47,12,17,'#6c533b');box(g,38,64,17,2,'#b1a78a');
+  for(const x of [7,w-10]){box(g,x,h-19,2,13,'#625841');box(g,x-2,h-22,6,5,'#f2ce80');box(g,x-3,h-23,8,2,'#625e49');}
+}
 function structure(g,type,w,h,variant=1,t=0,growth=.94,season='Spring',lit=false) {
   switch(type){
+    case 'Windmill':windmill(g,w,h,t);break;
+    case 'Bakery':bakery(g,w,h,t);break;
+    case 'Village Hall':villageHall(g,w,h);break;
     case 'House':cottage(g,w,h,variant);break;
     case 'Farm':farmPlot(g,w,h,growth,season==='Winter');break;
     case 'Storage':storehouse(g,w,h);break;
@@ -415,12 +466,18 @@ function pictogram(g,key) {
     local(g,2,10,.87,()=>logPiece(g,0,0,18));local(g,4,16,.79,()=>logPiece(g,0,0,17));local(g,6,6,.73,()=>logPiece(g,0,0,18));
   }else if(key==='Stone'){
     rock(g,9,17,.65,1);rock(g,15,18,.48,1);
-  }else if(key==='Food'||key==='wheat'){
+  }else if(key==='Grain'||key==='wheat'){
     for(let j=0;j<3;j++){
       const x=4+j*5,y=5-(j%2)*2;line(g,x+1,20,x+6,y,'#b29455');
       for(let k=0;k<3;k++){box(g,x+2+k,y+4+k*2,2,3,'#dab565');box(g,x+5-k,y+3+k*3,3,2,'#edcf85');}
       box(g,x+5,y,2,4,'#f0d592');
     }
+  }else if(key==='Food'){
+    oval(g,11,15,9,5,'#875e3d');oval(g,11,13,9,5,'#d69b59');
+    for(const x of [6,11,16])line(g,x-1,13,x+1,10,'#f8d69a',2);
+  }else if(key==='Flour'){
+    poly(g,[7,5,16,5,14,9,19,15,18,20,6,20,4,16,9,9],'#e6d9b2');
+    box(g,8,8,8,2,'#a18965');box(g,7,16,9,2,'#c1b394');
   }else if(key==='Planks'){
     for(let j=2;j>=0;j--){const y=5+j*4;poly(g,[2,y+5,15,y,22,y+2,9,y+8],'#aa8052');poly(g,[2,y+4,15,y-1,22,y+1,9,y+6],'#d5b07b');line(g,5,y+4,16,y,'#b99261');}
   }else if(key==='crest'){
@@ -485,8 +542,10 @@ function paintIcons(parent,s) {
     paintIcon(c,key,key.startsWith('person-')?s.people.find(p=>p.id===Number(key.slice(7))):null);
   }
 }
-function panorama() {
+function panorama(season) {
   const c=$('panorama'),g=c.getContext('2d'),r=mulberry32(816),w=c.width,h=c.height;
+  const hills={Spring:['#a1ad91','#82957b','#607d66'],Summer:['#acb382','#819766','#577854'],
+    Autumn:['#c0ac83','#b18b61','#956e49'],Winter:['#d9e3df','#b2c9c6','#8fa9a8']}[season];
   box(g,0,0,w,h,'#d9cba3');box(g,0,0,w,15,'#c1c6aa');box(g,0,15,w,11,'#ccd0b0');
   oval(g,190,23,10,10,'#f2dfaa');
   for(let j=0;j<3;j++){
@@ -495,13 +554,13 @@ function panorama() {
       const y=35+j*14+(noise(x*.018,j,155)*25-14)+Math.sin(x*.05+j*2)*7;
       pts.push(x,y);
     }
-    pts.push(w+2,h);poly(g,pts,['#a1ad91','#82957b','#607d66'][j]);
+    pts.push(w+2,h);poly(g,pts,hills[j]);
   }
   poly(g,[126,60,148,59,111,71,151,88,157,96,122,96,101,83,97,73],'#a9b8a0');
   for(let layer=0;layer<2;layer++)for(let i=0;i<100;i++){
     const x=r()*w,y=62+layer*26+r()*13,ht=(6+r()*12)*(layer?1.5:1),gap=Math.abs(x-131);
     if(gap<(layer?22:7) && r()<.95)continue;
-    const col=layer?'#345744':'#526f59';poly(g,[x,y-ht,x-ht*.17,y-ht*.5,x-ht*.12,y-ht*.51,x-ht*.32,y,x+ht*.33,y,x+ht*.13,y-ht*.53,x+ht*.18,y-ht*.5],col);
+    const col=layer?(season==='Winter'?'#657e7a':season==='Autumn'?'#695938':'#345744'):hills[2];poly(g,[x,y-ht,x-ht*.17,y-ht*.5,x-ht*.12,y-ht*.51,x-ht*.32,y,x+ht*.33,y,x+ht*.13,y-ht*.53,x+ht*.18,y-ht*.5],col);
   }
   for(let i=0;i<3;i++){const x=165+i*12,y=70+i%2*3;box(g,x-4,y-4,8,5,'#baa179');poly(g,[x-6,y-4,x-1,y-9,x+4,y-9,x+6,y-4],'#786d50');}
   for(let i=0;i<4;i++){const x=120+i*8,y=16+i%2*4;line(g,x,y,x+2,y+1,'#84947a');line(g,x+2,y+1,x+4,y-1,'#84947a');}
@@ -540,12 +599,12 @@ function drawObjects(g,s,cache,t) {
       else{
         const isTorch=b.type==='Torch', lit=s.hour>=17.5||s.hour<6.5;
         const variant=(b.id+1)%4,key=['houseArt',b.type,variant,Math.floor(b.growth*7),s.season].join('-');
-        if(isTorch || (b.type==='Sawmill' && s.people.some(p=>p.action==='saw' && p.phase==='work' && p.target===b)))
-          structure(g,b.type,w,h,variant,isTorch?t:t*7,b.growth,s.season,lit);
+        if(isTorch || b.type==='Windmill' || b.type==='Bakery' || (b.type==='Sawmill' && s.people.some(p=>p.action==='saw' && p.phase==='work' && p.target===b)))
+          structure(g,b.type,w,h,variant,b.type==='Sawmill'?t*7:t,b.growth,s.season,lit);
         else {
           let c=cache.get(key);
-          if(!c){c=spriteCanvas(w+8,h+8);const a=c.getContext('2d');a.translate(4,4);structure(a,b.type,w,h,variant,0,b.growth,s.season);cache.set(key,c);}
-          g.drawImage(c,-4,-4);
+          if(!c){c=spriteCanvas(w+8,h+16);const a=c.getContext('2d');a.translate(4,12);structure(a,b.type,w,h,variant,0,b.growth,s.season);cache.set(key,c);}
+          g.drawImage(c,-4,-12);
         }
       }g.restore();
     }});
@@ -600,7 +659,7 @@ function atmosphere(g,s,t) {
     }
     g.globalAlpha=1;
   }
-  if(lit)for(const b of s.buildings.filter(b=>b.built && (b.type==='Torch'||b.type==='House'))){
+  if(lit)for(const b of s.buildings.filter(b=>b.built && ['Torch','House','Village Hall','Bakery'].includes(b.type))){
     const torchlit=b.type==='Torch',x=(b.x+(torchlit?.5:1))*TILE,y=(b.y+b.h)*TILE-(torchlit?25:27);
     const radius=torchlit?42+Math.sin(t*4+b.id)*3:30;
     const grad=g.createRadialGradient(x,y,1,x,y,radius);
@@ -691,28 +750,52 @@ function labelLayer(s,ui,view,t,error) {
   const placed=[];ui.hitLabels=[];
   g.font='bold 12px Georgia';g.textBaseline='middle';
   for(const p of [...s.people].sort((a,b)=>a.y-b.y)){
-    const px=xx(p.x),py=yy(p.y),wide=Math.ceil(g.measureText(p.name).width)+26+(p.cargo?16:0);
+    const label=p.name+' · '+workVerb(p),[need,,color]=personalNeed(s,p);
+    const badge=({Hungry:'!',Cold:'❄',Idle:'…',Happy:'+'})[need];
+    const px=xx(p.x),py=yy(p.y),wide=Math.ceil(g.measureText(label).width)+26+(p.cargo?16:0)+(badge?12:0);
     if(px<0 || px>rect.width || py<0 || py>rect.height)continue;
     const x=clamp(Math.round(px-wide/2),2,rect.width-wide-2),normal=Math.round(py-26*rect.height/H*view.z-18);
-    let y=normal;
-    while(y>16 && placed.some(a=>x<a.x+a.w+2 && x+wide>a.x-2 && y<a.y+18 && y+18>a.y))y-=18;
-    y=Math.max(1,y);const selected=p.id===ui.personId;
-    if(y<normal-3){g.strokeStyle='#e8dfb177';g.lineWidth=1;g.beginPath();g.moveTo(px,y+16);g.lineTo(px,normal+17);g.stroke();}
+    const fits=y=>!placed.some(a=>x<a.x+a.w+2 && x+wide>a.x-2 && y<a.y+18 && y+18>a.y);
+    let y=clamp(normal,2,rect.height-20);
+    if(!fits(y)){
+      let above=y-18,below=y+18;
+      while(above>=2 || below<=rect.height-20){
+        if(above>=2 && fits(above)){y=above;break;}
+        if(below<=rect.height-20 && fits(below)){y=below;break;}
+        above-=18;below+=18;
+      }
+    }
+    const selected=p.id===ui.personId;
+    if(Math.abs(y-normal)>3){g.strokeStyle='#e8dfb177';g.lineWidth=1;g.beginPath();g.moveTo(px,y+8);g.lineTo(px,py-7);g.stroke();}
     g.fillStyle='#293d2c44';g.fillRect(x+1,y+2,wide,17);g.fillStyle=selected?'#e8d3a2':'#293f31ec';g.fillRect(x,y,wide,16);
     g.strokeStyle=selected?'#69593d':'#c0c39a';g.lineWidth=.8;g.strokeRect(x+.5,y+.5,wide-1,15);
     g.fillStyle=selected?'#655d41':'#293f31';poly(g,[px-3,y+16,px+4,y+16,px,y+19],g.fillStyle);
     g.save();g.translate(x+3,y+1);g.scale(.59,.59);pictogram(g,glyphs[p.job]);g.restore();
-    g.fillStyle=selected?'#2d4331':'#fcf2d8';g.fillText(p.name,x+19,y+8.7);
+    g.fillStyle=selected?'#2d4331':'#fcf2d8';g.fillText(label,x+19,y+8.7);
+    if(badge){
+      const bx=x+wide-(p.cargo?23:8);oval(g,bx,y+8,5,5,color);g.save();
+      g.font='bold 9px system-ui';g.textAlign='center';g.fillStyle='#364333';g.fillText(badge,bx,y+8);g.restore();
+    }
     if(p.cargo){
       box(g,x+wide-17,y+3,1,10,'#94a07b');g.save();g.translate(x+wide-15,y+1);
       g.scale(.56,.56);pictogram(g,p.cargo.kind);g.restore();
     }
     placed.push({x,y,w:wide});ui.hitLabels.push({x,y,w:wide,h:18,id:p.id});
   }
+  for(const b of s.buildings){
+    if(!b.built || !RECIPES[b.type])continue;
+    const batch=batchStatus(s,b),x=xx(b.x+b.w/2),y=yy(b.y+b.h-.08);
+    if(batch.progress!==undefined){
+      box(g,x-18,y,36,4,'#344a37');box(g,x-17,y+1,34*batch.progress,2,'#f3ca76');
+    }else if(batch.need){
+      g.font='600 10px system-ui';const width=g.measureText(batch.need).width+9;
+      box(g,x-width/2,y-5,width,14,'#554737e8');g.fillStyle='#ffdda1';g.textAlign='center';g.fillText(batch.need,x,y+2);g.textAlign='start';
+    }
+  }
   for(const fx of s.effects){
     const x=xx(fx.x),y=yy(fx.y)-26-(1.8-fx.life)*12;
     g.font='bold 11px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#3a4c36';g.strokeText(fx.label,x,y);
-    g.fillStyle='#f4dc94';g.fillText(fx.label,x,y);g.textAlign='start';
+    g.fillStyle=({Food:'#ffc183',Grain:'#ffe38d',Wood:'#e9b77f',Flour:'#fff1d2',meal:'#ffba9e',heat:'#ffc87e',Stone:'#e1e7e0'})[fx.kind]||'#f4dc94';g.fillText(fx.label,x,y);g.textAlign='start';
   }
   if(ui.plan && ui.hover){
     const {x,y}=ui.hover,def=PLANS[ui.plan];
@@ -721,14 +804,41 @@ function labelLayer(s,ui,view,t,error) {
     box(g,gx-width/2,gy-8,width,17,error?'#784d3f':'#365237');g.fillStyle='#f8eed4';g.textAlign='center';g.fillText(text,gx,gy+1);g.textAlign='start';
   }
 }
+function batchStatus(s,b){
+  const recipe=RECIPES[b.type],worker=s.people.find(p=>p.target===b && p.reserved);
+  if(b.reserved || worker){
+    const remaining=b.reserved?b.remaining:worker.timer;
+    return {progress:clamp(1-remaining/recipe.time,0,1),text:worker?.phase==='walk'?'Worker en route':'Processing'};
+  }
+  if(b.type==='Sawmill' && s.stock.Planks>=32)return {text:'Plank reserve full'};
+  if(b.type==='Windmill' && s.stock.Flour>=2 && !finished(s,'Bakery').length)return {need:'Need bakery',text:'Flour ready for an oven'};
+  const missing=Object.entries(recipe.cost).filter(([k,n])=>s.stock[k]<n).map(([k])=>k.toLowerCase());
+  if(missing.length){const need='Need '+missing.join(' + ');return {need,text:need};}
+  const role=b.type==='Sawmill'?'Builder':'Cook';
+  if(b.type!=='Windmill' && !s.people.some(p=>p.job===role))return {need:'Need '+role,text:'Assign a '+role};
+  return {text:'Ready for next batch'};
+}
+function minimap(s,ui){
+  const c=$('mini'),g=c.getContext('2d'),scale=c.width/WIDTH;
+  const terrain={water:'#6d9e9c',rock:'#919386',fertile:'#bdaf72',forest:'#7c9264',grass:'#a6ad78'};
+  for(const [i,t] of s.world.tiles.entries()){
+    let color=t.bridge?'#c3a378':terrain[t.type];
+    if(s.season==='Winter' && t.type!=='water')color=t.type==='forest'?'#a5b7ad':'#d7dfd3';
+    box(g,(i%WIDTH)*scale,Math.floor(i/WIDTH)*scale,scale,scale,color);
+  }
+  for(const o of s.world.objects)if(o.kind==='pine'||o.kind==='oak')box(g,o.x*scale,o.y*scale,2,2,'#546d53');
+  for(const b of s.buildings)box(g,b.x*scale,b.y*scale,b.w*scale-1,b.h*scale-1,b.built?(b.type==='Farm'?'#997c49':'#78583f'):'#d0ac73');
+  for(const p of s.people)box(g,p.x*scale,p.y*scale,2,2,'#fff1bd');
+  const v=viewTransform(ui);g.strokeStyle='#fff7d8';g.lineWidth=2;g.strokeRect(1-v.dx*scale/TILE/v.z,1-v.dy*scale/TILE/v.z,c.width/v.z-2,c.height/v.z-2);
+}
 const title=(name,after='')=>'<div class="sectionTitle"><h3>'+name+'</h3>'+after+'</div>';
 function panel(s,ui) {
   const p=s.people.find(a=>a.id===ui.personId),b=s.buildings.find(a=>a.id===ui.buildingId);
   const back='<button class="back" data-back="true">‹ &nbsp; Settlement overview</button>';
   if(p){
-    const hunger=Math.round(p.hunger);
+    const hunger=Math.round(p.hunger),[need,hint,color]=personalNeed(s,p);
     const jobs=PEOPLE.map(([,job])=>'<button data-job="'+job+'" aria-pressed="'+(p.job===job)+'">'+icon(glyphs[job],15)+job+'</button>').join('');
-    return '<div class="detail">'+back+'<div class="detailTop">'+icon('person-'+p.id,48)+'<div><h3>'+p.name+'</h3><span>'+p.job+'</span></div></div><dl><dt>Current task</dt><dd>'+p.task+'</dd><dt>Carrying</dt><dd>'+(p.cargo?p.cargo.amount+' '+p.cargo.kind.toLowerCase():'Empty-handed')+'</dd><dt>Hunger</dt><dd>'+hunger+'%</dd></dl><div class="track"><i style="width:'+hunger+'%;background:'+(hunger>60?'#ac7350':'#8c9b64')+'"></i></div><h4>Assign job</h4><div class="jobs">'+jobs+'</div><p>Click ground to move, a resource to gather, or a foundation to build.</p></div>';
+    return '<div class="detail">'+back+'<div class="detailTop">'+icon('person-'+p.id,48)+'<div><h3>'+p.name+'</h3><span>'+p.job+'</span></div></div><p class="needHint" style="border-color:'+color+'"><b>'+need+'</b>'+hint+'</p><dl><dt>Current task</dt><dd>'+p.task+'</dd><dt>Carrying</dt><dd>'+(p.cargo?p.cargo.amount+' '+p.cargo.kind.toLowerCase():'Empty-handed')+'</dd><dt>Hunger</dt><dd>'+hunger+'%</dd></dl><div class="track"><i style="width:'+hunger+'%;background:'+(hunger>60?'#ac7350':'#8c9b64')+'"></i></div><h4>Assign job</h4><div class="jobs">'+jobs+'</div>'+(p.job==='Cook'?'<button class="invite" data-priority>Priority · '+(p.householdFirst?'Meals & hearth':'Bake bread')+' ⇄</button>':'')+'<p>Click ground to move, a resource to gather, or a foundation to build.</p></div>';
   }
   if(b){
     const progress=Math.min(100,Math.round(100*b.work/PLANS[b.type].work));
@@ -736,34 +846,41 @@ function panel(s,ui) {
     if(b.built && b.type==='Farm')detail=Math.floor(b.growth*100)+'% grown';
     if(b.built && b.type==='House')detail='3 beds';
     if(b.built && b.type==='Storage')detail='Accepting deliveries';
+    if(b.built && RECIPES[b.type])detail=batchStatus(s,b).text;
     const last=b.built && b.type==='Storage' && finished(s,'Storage').length===1;
     const remove='<button class="remove" data-demolish '+(last?'disabled':'')+'>'+(b.built?'Demolish':'Cancel foundation')+'</button>';
     const refund=Object.entries(PLANS[b.type].cost).map(([kind,v])=>(b.built?v/2:v)+' '+kind.toLowerCase()).join(' · ');
     return '<div class="detail">'+back+'<div class="detailTop">'+icon(b.type,52)+'<h3>'+b.type+'</h3></div><p>'+PLANS[b.type].purpose+'</p><dl><dt>Status</dt><dd>'+detail+'</dd></dl>'+remove+'<p class="quiet">'+(last?'Keep one storehouse for deliveries.':'Refund · '+refund)+'</p></div>';
   }
-  const goal=dailyRations(s,'Winter',5),ratio=Math.min(100,100*s.stock.Food/Math.max(1,goal));
+  const goal=dailyRations(s,'Winter',5),ratio=Math.min(100,100*provisions(s)/Math.max(1,goal));
   const roster=s.people.map(a=>'<button class="resident" data-person="'+a.id+'" title="'+a.task+'">'+icon('person-'+a.id,34,34,'portrait')+'<span class="personText"><b>'+a.name+'</b><small>'+a.job+'</small></span><i class="statusDot" style="background:'+(a.hunger>65?'#b6784d':'#819452')+'"></i></button>').join('');
-  const logs=s.history.filter((e,i,a)=>a.findIndex(x=>x.message===e.message)===i).slice(0,3).map(e=>'<div class="entry">'+icon(e.kind,16)+'<div><small>Day '+String(e.day).padStart(2,'0')+' · '+timeText(e.hour)+'</small>'+e.message+'</div></div>').join('');
-  const recruit=s.people.length<beds(s) && s.arrivals<9 && !s.over
+  const logs=s.history.map(e=>'<div class="entry '+e.kind+'"><small>D'+e.day+' '+timeText(e.hour)+'</small>'+e.message+'</div>').join('');
+  const next=nextMilestone(s),rankGoal=next.length?title('Next · '+ranks[s.rank+1])+next.map(([label,done])=>
+    '<p class="checks '+(done?'done':'')+'">'+(done?'✓':'○')+' '+label+'</p>').join(''):title('Township')+'<p class="entry milestone"><small>D'+s.rankAt.day+' '+timeText(s.rankAt.hour)+'</small>Village charter earned.</p>';
+  const recruit=s.people.length<beds(s) && s.arrivals<9 && !s.over && !s.events.decision
     ? '<button class="invite" data-invite '+(s.stock.Food<6?'disabled':'')+'>'+ (s.events.guests.length?'Welcome a wayfarer':'Welcome a settler')+' <small>6 food</small></button>' : '';
   const population='<span class="beds" title="Settlers / beds">'+icon('home',15)+s.people.length+' / '+beds(s)+'</span>';
   return '<section class="section">'+title('Settlers',population)+'<div class="roster '+(s.people.length>6?'many':'')+'">'+roster+'</div>'+recruit+'</section>'+
     '<section class="section" title="Winter stops crop growth. Store five days of food and firewood.">'+title('Winter stores')+
-    '<div class="rowBetween stockTitle"><span>Food reserve</span><b>'+s.stock.Food+' / '+goal+'</b></div>'+
-    '<div class="track"><i style="width:'+ratio+'%"></i></div><span class="quiet">Five days of food · 2 wood per occupied house nightly</span></section>'+
-    '<section class="section">'+title('Colony journal')+logs+'</section>';
+    '<div class="rowBetween stockTitle"><span>Food + emergency grain</span><b>'+provisions(s)+' / '+goal+'</b></div>'+
+    '<div class="track"><i style="width:'+ratio+'%"></i></div><span class="quiet">Five winter days · '+heatCost(s)+' wood per cold night</span></section>'+
+    '<section class="section">'+rankGoal+'</section><section class="section">'+title('Chronicle')+'<div class="journal">'+logs+'</div></section>';
 }
 function price(cost) {
   return '<span class="price">'+Object.entries(cost).map(([type,v])=>icon(type,14)+'<span data-need="'+type+'" data-cost="'+v+'">'+v+'</span>').join('')+'</span>';
 }
 export function makeRenderer(s,ui) {
-  $('stock').innerHTML=RESOURCES.map(key=>'<div class="stat">'+icon(key,32)+'<div><small>'+key+'</small><b id="stock'+key+'">'+s.stock[key]+'</b></div></div>').join('');
-  $('plans').innerHTML=Object.entries(PLANS).map(([key,b],i)=>'<button class="plan" data-plan="'+key+'" title="'+key+' ('+(i+1)+') · '+b.purpose+'"><kbd>'+(i+1)+'</kbd>'+icon(key,44,44,'art')+'<span><strong>'+key+'</strong>'+price(b.cost)+'</span></button>').join('');
-  paintIcons(document,s);panorama();
+  ui.category??='Food';
+  $('categories').innerHTML=['All','Shelter','Food','Industry','Civic'].map(k=>'<button data-category="'+k+'">'+k+'</button>').join('');
+  const lines=Object.entries(RECIPES).map(([name,r])=>'<p><strong>'+name+'</strong><br>'+Object.entries(r.cost).map(([k,n])=>n+' '+k).join(' + ')+' → '+r.amount+' '+(name==='Bakery'?'Bread (Food)':r.kind)+' · '+({Windmill:'wind driven',Bakery:'cook',Sawmill:'builder'})[name]+'</p>');
+  $('chainLines').innerHTML='<p><strong>Fields & woodland</strong><br>Farmers reap 4–6 grain. Berries and bread share the Food bin. Each grain covers one missing ration.</p>'+lines.join('')+'<p><strong>Village hall</strong><br>12 planks + 20 stone → a shared hearth. Save one wood each cold night.</p><p><strong>Firewood</strong><br>Each occupied house burns 2 wood. A tended hearth saves 1 per house. Early frost adds 1.</p>';
+  $('stock').innerHTML=RESOURCES.map(key=>'<div class="stat">'+icon(key,27)+'<div><small>'+key+'</small><b id="stock'+key+'">'+s.stock[key]+'</b><em id="flow'+key+'"></em></div></div>').join('');
+  $('plans').innerHTML=Object.entries(PLANS).map(([key,b],i)=>'<button class="plan" data-plan="'+key+'" title="'+key+' ('+((i+1)%10)+') · '+b.purpose+'"><kbd>'+((i+1)%10)+'</kbd>'+icon(key,44,44,'art')+'<span><strong>'+key+'</strong>'+price(b.cost)+'<small class="effect">'+LEDGER[key][1]+'</small></span></button>').join('');
+  paintIcons(document,s);
   let base=null,season='',lastPanel='',lastPlan='',lastLight='',lastAudio=null;
   const cache=new Map(),g=$('map').getContext('2d');
   function draw(s,ui,t){
-    if(!base || season!==s.season){season=s.season;base=ground(s);cache.clear();}
+    if(!base || season!==s.season){season=s.season;panorama(s.season);base=ground(s);cache.clear();}
     const view=viewTransform(ui);
     g.setTransform(view.z,0,0,view.z,view.dx,view.dy);g.imageSmoothingEnabled=false;
     g.drawImage(base,0,0);waterLife(g,s,t);groundMarker(g,s,ui,t);drawObjects(g,s,cache,t);
@@ -771,40 +888,74 @@ export function makeRenderer(s,ui) {
     atmosphere(g,s,t);drawGhost(g,s,ui,error);labelLayer(s,ui,view,t,error);
   }
   function hud(s,ui) {
-    for(const key of RESOURCES)$('stock'+key).textContent=String(s.stock[key]);
+    const flow=dailyFlow(s);
+    for(const key of RESOURCES){
+      $('stock'+key).textContent=String(s.stock[key]);
+      const node=$('flow'+key),line=flow[key];
+      node.textContent=(line.net>0?'+':'')+line.net+'/d';
+      node.className=line.net>0?'gain':line.net<0?'loss':'';
+      node.closest('.stat').title=(key==='Food'?'Bread & berries. ':'')+'Last 24 game hours · '+
+        (Object.entries(line.items).map(([reason,n])=>reason+' '+(n>0?'+':'')+n).join(' · ')||'No transactions');
+    }
     $('day').textContent='Day '+String(s.day).padStart(2,'0');$('season').textContent=s.season;$('morale').textContent=s.morale;
+    const mark=(s.day-1)%5;
+    $('seasonMarks').innerHTML=Array.from({length:5},(_,i)=>'<i class="'+(i<=mark?'lit':'')+'"></i>').join('');
+    $('seasonLeft').textContent=(5-mark)+'d to '+SEASONS[(SEASONS.indexOf(s.season)+1)%4];
+    const pace=Math.round((MORALE_PACE[s.morale]-1)*100);$('pace').textContent=(pace>0?'+':'')+pace+'% work pace';
+    $('rank').textContent=ranks[s.rank];minimap(s,ui);
     const light=daylight(s.hour);$('light').textContent=light;$('clock').textContent=timeText(s.hour);
     if(lastLight!==light+s.season){
       paintIcon(document.querySelector('.mapTag canvas'),light==='Night'?'moon':'sun');
       paintIcon(document.querySelector('[data-icon="season"]'),s.season==='Winter'?'snow':s.season==='Summer'?'sun':'season');lastLight=light+s.season;
     }
-    $('warning').hidden=s.stock.Food>=dailyRations(s)||s.over;
+    const warning=supplyWarning(s);$('warning').hidden=!warning || ui.welcome;
+    if(warning){$('warning').innerHTML=warning.text+' <b>'+warning.action+' ›</b>';$('warning').classList.toggle('urgent',provisions(s)<dailyRations(s));}
     if(ui.personId!==null && !s.people.some(p=>p.id===ui.personId))ui.personId=null;
     $('welcome').hidden=!ui.welcome;$('endCard').hidden=!s.over && !s.victory;
     $('endTitle').textContent=s.victory?'Winter survived':'Winter’s echo';
-    $('restart').hidden=!s.over;$('continue').hidden=!s.victory;
+    $('restart').hidden=!s.over && !s.victory;$('continue').hidden=!s.victory;
     $('report').hidden=!s.victory;
     if(s.victory){
       $('endText').textContent=s.people.length+' settlers saw the first spring thaw. Together they delivered';
       $('report').innerHTML=RESOURCES.map(k=>'<span>'+k+' <b>'+s.delivered[k]+'</b></span>').join('');
     }
-    const e=s.events,guest=e.guests.length,offer=guest && s.people.length<beds(s) && s.arrivals<9;
-    const banner=$('eventBanner');
-    banner.hidden=s.over || s.victory || !e.banner || (s.elapsed>=e.banner.until && !(ui.visiting && guest));
+    const e=s.events,d=e.decision,banner=$('eventBanner');
+    banner.hidden=s.over || s.victory || !e.banner || (!d && s.elapsed>=e.banner.until);
     if(!banner.hidden){
       $('eventName').textContent=e.banner.name;
-      $('eventMessage').textContent=guest?guest+' waiting · '+(offer?'A bed is ready.':'An empty bed is needed.'):e.banner.message;
-      const button=banner.querySelector('button');button.hidden=!guest;button.disabled=!offer || s.stock.Food<6;
+      $('eventMessage').textContent=e.banner.message;
+      const choices=d?d.options.map((label,i)=>'<button data-choice="'+i+'" '+(choiceAvailable(s,i)?'':'disabled')+'>'+label+(i===d.defaultIndex?' · default':'')+'</button>').join(''):'';
+      if($('choices').dataset.signature!==choices){
+        $('choices').innerHTML=choices;
+      }
+      $('choices').dataset.signature=choices;
+      $('decisionClock').textContent=d?(s.paused?'Paused · take your time':'Clock held · default in '+Math.ceil(d.remaining)+'s'):'';
+    }
+    const tutorial=s.tutorial,card=$('onboarding');
+    card.hidden=ui.welcome || tutorial.reward || s.over || s.victory;
+    if(!card.hidden){
+      const goals=[['farm','Order a farm'],['farmer','Assign a farmer'],['house','Finish a new house']];
+      const signature=goals.map(([k])=>tutorial[k]).join('/');
+      if(card.dataset.signature!==signature){
+        card.querySelector('ol').innerHTML=goals.map(([k,label])=>'<li><button data-goal="'+k+'" '+(tutorial[k]?'disabled':'')+'>'+(tutorial[k]?'✓':'○')+' '+label+'</button></li>').join('');
+        card.dataset.signature=signature;
+      }
     }
     if(s.over)$('endText').textContent='Fern Hollow ran out of food. Your settlement lasted '+s.day+' days.';
     const html=panel(s,ui);
-    if(html!==lastPanel){$('inspection').innerHTML=html;paintIcons($('inspection'),s);lastPanel=html;}
+    if(html!==lastPanel){
+      const scroll=$('inspection').querySelector('.journal')?.scrollTop||0;
+      $('inspection').innerHTML=html;paintIcons($('inspection'),s);lastPanel=html;
+      const journal=$('inspection').querySelector('.journal');if(journal)journal.scrollTop=scroll;
+    }
     document.body.classList.toggle('inspect',ui.personId!==null || ui.buildingId!==null);
     $('plans').hidden=!ui.buildOpen;
     document.body.classList.toggle('placing',!!ui.plan);
     $('toggleBuild').querySelector('span').textContent=ui.buildOpen?'Hide':'Show';
     $('toggleBuild').setAttribute('aria-expanded',String(ui.buildOpen));
-    for(const btn of $('plans').children){btn.classList.toggle('active',btn.dataset.plan===ui.plan);btn.setAttribute('aria-pressed',String(btn.dataset.plan===ui.plan));}
+    $('categories').hidden=!ui.buildOpen;
+    for(const tab of $('categories').children)tab.setAttribute('aria-pressed',String(ui.category===tab.dataset.category));
+    for(const btn of $('plans').children){btn.hidden=ui.category!=='All' && LEDGER[btn.dataset.plan][0]!==ui.category;btn.classList.toggle('active',btn.dataset.plan===ui.plan);btn.setAttribute('aria-pressed',String(btn.dataset.plan===ui.plan));}
     for(const amt of document.querySelectorAll('[data-need]'))amt.classList.toggle('insufficient',s.stock[amt.dataset.need]<Number(amt.dataset.cost));
     $('planCard').hidden=!ui.plan;
     if(ui.plan && ui.plan!==lastPlan){

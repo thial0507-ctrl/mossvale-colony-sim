@@ -1,7 +1,7 @@
-import { PEOPLE } from './config.js';
+import { PEOPLE, RECIPES, MORALE_PACE, DAY_SECONDS } from './config.js';
 import { buildingAt, passable, route } from './world.js';
 import { beds, buildStep, entrance, entrances, finished, reap } from './buildings.js';
-import { deliver, spend, releaseWood } from './resources.js';
+import { deliver, spend, releaseMaterials, reserveBatch, canPay, floatText } from './resources.js';
 
 const STARTS=[[12.9,9.8],[27.2,20.5],[32.4,14.9],[16,14.3],[21.3,13.6],[16.3,18.4]];
 export function createPeople() {
@@ -16,7 +16,7 @@ export function welcomeSettler(s,arrival) {
   const i=s.arrivals;
   if (s.over || i>=newcomers.length || s.people.length>=beds(s)) return false;
   const home=finished(s,'House').at(-1),door=entrance(s,home);
-  if (!(arrival||door) || !spend(s.stock,{Food:6})) return false;
+  if (!(arrival||door) || !spend(s,{Food:6},'Welcome supper')) return false;
   const roles=[1,0,5,3,2,4];
   const p=createPeople()[roles[i%roles.length]];
   Object.assign(p,{...(arrival||door),id:6+i,name:newcomers[i],task:'Unpacking'});
@@ -30,7 +30,7 @@ function travel(s,p,dest,action,task,target,duration) {
   if (!dest) return false;
   const path=route(s,p,dest);
   if (!path) return false;
-  releaseWood(s,p);
+  releaseMaterials(s,p);
   Object.assign(p,{phase:'walk',path,action,task,target,timer:duration,revision:s.revision});
   return true;
 }
@@ -52,7 +52,8 @@ function idle(p,text,seconds=2) {
 export function assignJob(s,p,job) {
   const role=PEOPLE.find(a=>a[1]===job);
   if (!role) return;
-  releaseWood(s,p); p.job=job; p.coat=role[2]; p.order=null;
+  if(job==='Farmer')s.tutorial.farmer=true;
+  releaseMaterials(s,p); p.job=job; p.coat=role[2]; p.order=null;
   idle(p,'Assigned as '+job,.2);
 }
 const free = (s,p,target) => !s.people.some(q=>q!==p && q.target===target);
@@ -71,6 +72,10 @@ function chooseTask(s,p) {
   if (s.hour>=19 || s.hour<6) {
     const homes=finished(s,'House'),home=homes[Math.floor(s.people.indexOf(p)/3)];
     if (toBuilding(s,p,home,'sleep','Heading home',4)) return;
+  }
+  if (p.job==='Cook' && p.householdFirst) {
+    if (!s.cooked && toBuilding(s,p,depot,'cook','Preparing supper',4)) return;
+    if (!s.hearth && toBuilding(s,p,nearest(p,finished(s,'House'))[0],'hearth','Tending the hearth',5)) return;
   }
   const builder=p.job==='Builder' || !s.people.some(q=>q.job==='Builder');
   if (builder) for (const site of nearest(p,s.buildings.filter(b=>!b.built))) {
@@ -94,13 +99,20 @@ function chooseTask(s,p) {
       if (s.stock.Wood>=3 && s.stock.Planks<32) {
         for (const mill of nearest(p,finished(s,'Sawmill').filter(b=>free(s,p,b)))) {
           if (toBuilding(s,p,mill,'saw','Sawing planks',4)) {
-            s.stock.Wood-=3; p.reserved=3; return;
+            reserveBatch(s,p,'Sawmill'); return;
           }
         }
       }
       if (toBuilding(s,p,depot,'sort','Stacking supplies',5)) return;
       break;
     case 'Cook':
+      if(canPay(s.stock,RECIPES.Bakery.cost)){
+        for(const oven of nearest(p,finished(s,'Bakery').filter(b=>free(s,p,b)))){
+          if(toBuilding(s,p,oven,'bake','Baking bread',RECIPES.Bakery.time)){
+            reserveBatch(s,p,'Bakery');return;
+          }
+        }
+      }
       if (!s.cooked && toBuilding(s,p,depot,'cook','Preparing supper',4)) return;
       if (toBuilding(s,p,nearest(p,finished(s,'House'))[0],'hearth','Tending the hearth',5)) return;
       break;
@@ -133,47 +145,67 @@ function finishTask(s,p) {
   const t=p.target;
   let load=null;
   switch (p.action) {
-    case 'deposit': deliver(s,p); break;
+    case 'deposit':
+      if(p.cargo?.source==='Bakery'){s.firstBread=true;s.breadUntil=s.elapsed+DAY_SECONDS/2;}
+      deliver(s,p); break;
     case 'chop': case 'stone': case 'forage':
       if (t && t.ready<=s.elapsed) {
         const pick=p.action==='forage',wood=p.action==='chop';
         const berries=s.season==='Winter'?1:2;
-        load={kind:pick?'Food':wood?'Wood':'Stone',amount:pick?berries:wood?4:2};
+        load={kind:pick?'Food':wood?'Wood':'Stone',source:pick?'Berries':wood?'Timber':'Outcrop',amount:pick?berries:wood?4:2};
         t.ready=s.elapsed+(pick?196:wood?230:52); s.revision++;
       }
       break;
     case 'salvage':
       if (s.world.objects.includes(t)) {
         s.world.objects.splice(s.world.objects.indexOf(t),1);
-        load={kind:'Wood',amount:4};
+        load={kind:'Wood',amount:4,source:'Driftwood'};
       }
       break;
-    case 'mine': load={kind:'Stone',amount:5}; break;
+    case 'mine': load={kind:'Stone',amount:5,source:'Quarry'}; break;
     case 'farm':
-      if (t.growth>=.985) load={kind:'Food',amount:reap(s,t)};
+      if (t.growth>=.985) load={kind:'Grain',amount:reap(s,t),source:'Harvest'};
       else if (s.season!=='Winter') t.growth=Math.min(1,t.growth+.008);
       break;
     case 'saw':
-      if (p.reserved) {p.reserved=0; load={kind:'Planks',amount:2};}
+    case 'bake':
+      if (p.reserved) {
+        const recipe=RECIPES[t.type];p.reserved=null;load={kind:recipe.kind,amount:recipe.amount,source:t.type};
+      }
       break;
     case 'hearth': s.hearth=true; break;
     case 'cook': s.cooked=true; break;
   }
-  if (load && load.amount>0) p.cargo=load;
+  if (load && load.amount>0) {
+    p.cargo=load;floatText(s,t||p,'+'+load.amount+' '+(p.action==='bake'?'Bread':load.kind),load.kind);
+  }
   idle(p,'Planning next task',.25);
 }
-const moralePace={Happy:1.15,Content:1,Worried:.85,Hungry:.6};
+export function workVerb(p) {
+  if(p.cargo && !p.action)return 'Carry';
+  if(p.action==='farm')return p.task.startsWith('Reaping')?'Reap':'Tend';
+  const verbs={deposit:'Haul',bake:'Bake',chop:'Chop',stone:'Mine',mine:'Quarry',forage:'Pick',salvage:'Gather',
+    build:'Build',saw:'Saw',sort:'Sort',cook:'Cook',hearth:'Stoke',sleep:p.phase==='work'?'Rest':'Home',order:'Move'};
+  return verbs[p.action] || (p.timer>1?'Idle':'Plan');
+}
+export function personalNeed(s,p) {
+  if(p.hunger>50)return ['Hungry','Assign a forager or bake grain into bread.','#f3aa72'];
+  if(s.heating==='cold')return ['Cold','Gather firewood before the next cold night.','#9bdcec'];
+  if(!p.action && p.timer>1)return ['Idle','Choose a job with an available workplace.','#eac67c'];
+  if(s.morale==='Happy' && p.hunger<30)return ['Happy','Fed and sheltered. Work pace benefits from high morale.','#bad588'];
+  return ['Settled','Meals are served at 08:00 and 18:00.','#bad1a8'];
+}
 export function stepPeople(s,dt) {
   for (const p of s.people) {
     if (p.target?.type && !s.buildings.includes(p.target)) idle(p,'Finding new work',.1);
-    const pace=(p.hunger>75?.56:p.hunger>50?.8:1)*moralePace[s.morale]*(s.slowDay===s.day?.85:1);
+    const pace=(p.hunger>75?.56:p.hunger>50?.8:1)*MORALE_PACE[s.morale]*(s.slowDay===s.day?.85:1);
     p.beat+=dt*pace;
     if (p.phase==='idle') {
       p.timer-=dt;
       if (p.timer<=0) chooseTask(s,p);
     } else if (p.phase==='walk') {
       if (p.revision!==s.revision && p.path.some(q=>!passable(s,Math.floor(q.x),Math.floor(q.y)))) {
-        releaseWood(s,p); idle(p,'Finding a new path',.1); continue;
+        releaseMaterials(s,p); idle(p,'Finding a new path',.1); continue;
       }
       p.revision=s.revision;
       const loadPace = p.cargo && p.cargo.amount >= 3 ? .84 : 1;

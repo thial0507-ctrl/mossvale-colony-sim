@@ -87,6 +87,21 @@ footer{display:flex;align-items:center;gap:14px;color:#d5d7bd;background:#2b3e32
 @media(max-height:720px){#app{grid-template-rows:54px minmax(0,1fr) 23px}#vista{height:71px}.section{padding:8px 11px}.resident{padding:3px 1px}.portrait{width:26px;height:26px}.sectionTitle{margin-bottom:4px}#shelf{padding-top:5px;padding-bottom:6px}#welcome{padding:14px 17px}.entry{margin-top:5px}}
 @media(max-width:850px){main{grid-template-columns:minmax(0,1fr) 186px}.topRead{padding:0 6px}.topRead canvas{width:21px;height:21px}.brand b{font-size:23px}.brand canvas{width:26px;height:26px}#stock{gap:7px;padding:0 8px}.stat{gap:4px;min-width:42px}.stat canvas{width:22px;height:22px}.stat small,.topRead small{font-size:8px;letter-spacing:.4px}.topRead strong{font-size:14px}#welcome{width:252px;left:12px;bottom:12px}.shelfHead>span{display:none}.sectionTitle h3{font-size:16px}.plan{min-height:48px}footer{gap:8px}}
 @media(max-width:660px){main{grid-template-columns:minmax(0,1fr)}aside{display:none}body.inspect aside{display:flex;position:absolute;right:6px;top:61px;width:190px;max-height:65vh;z-index:6}header{gap:4px;padding:0 5px}.brand{padding:0 4px;border:0}.brand b{font-size:17px}.brand canvas{display:none}.stat{min-width:0}.stat canvas{width:18px;height:18px}.stat b{font-size:15px}#stock{gap:5px;padding:0}.topRead canvas{display:none}.topRead{gap:2px;padding:0 4px}.topRead strong{font-size:12px}.iconButton{width:25px;height:25px}#terrainName,footer .extra{display:none}.plan .art{width:24px;height:24px}.plan strong{font-size:10px}#plans{gap:2px}#shelf{padding:5px}.mapTag{top:8px;left:8px}#welcome{max-width:82%}#notice{max-width:90%;white-space:normal}}
+#stock{flex:1;justify-content:space-evenly;gap:5px;padding:0 14px}.stat{gap:5px}.stat b{display:inline-block}.stat em,.topRead em{display:block;font:10px/1.15 var(--sans);color:#d2d4b8}.stat em.gain{color:#bbdb9e}.stat em.loss{color:#ffc092}.topRead small{line-height:11px}.topRead strong{font-size:17px}.topRead em{font-size:9px}
+#seasonMarks{display:flex;gap:2px;margin:2px 0 3px}#seasonMarks i{width:10px;height:3px;background:#63735d}#seasonMarks i.lit{background:#e5c77c}
+#timeControls{position:absolute;right:12px;top:12px;padding:3px 4px;background:#293f32ed;border:1px solid #a9ab82;box-shadow:0 2px 3px #23362d55;border-radius:3px}.timeButton{color:#efe7c9;background:transparent;border-color:transparent}.timeButton.on{color:#283d30;background:#ddc991;border-color:#e6d5a6}
+#warning{pointer-events:auto;background:#714938;max-width:calc(100% - 312px);white-space:normal;font-size:11px;line-height:1.35}#warning b{margin-left:6px;color:#ffe2a3}#warning.urgent{background:#813e30}
+#atlas{position:absolute;bottom:12px;right:12px;width:120px;background:#eee4bfec;border:1px solid #6a7051;padding:4px 5px 5px;box-shadow:1px 2px 3px #23362d66;color:#404a37;text-align:left}#atlas span{display:flex;justify-content:space-between;margin-bottom:3px;font:700 11px Georgia}#atlas i{font:9px monospace}#mini{display:block;width:100%;height:auto;image-rendering:pixelated;border:1px solid #838b69}
+#categories{display:flex;gap:2px;margin-left:12px}#categories button,#openChains{border:1px solid transparent;border-radius:2px;background:transparent;font:600 11px var(--sans);padding:3px 7px}#categories button[aria-pressed=true]{background:#456048;color:#fff2d4}#openChains{margin-left:auto;color:#455c43;border-color:#a3ac89}#toggleBuild{margin-left:7px}
+#plans{grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr));max-height:143px;overflow-y:auto;scrollbar-width:thin}.plan{grid-template-columns:37px 1fr;justify-items:start;text-align:left;min-height:60px;max-width:260px;padding:4px 7px}.plan .art{width:36px;height:36px}.plan .effect{display:block;font:10px/1.25 var(--sans);color:#59664d}.plan strong{font-size:14px}.price{justify-content:flex-start}
+#chains{width:min(400px,90vw);color:var(--ink);background:#f3ebd6;border:2px solid #8a9171;padding:16px 20px;box-shadow:0 8px 50px #192a2266}#chains::backdrop{background:#182c2277}.bookHead{display:flex;align-items:center;justify-content:space-between}.bookHead h2{font:700 23px Georgia;margin:0}.bookHead button{background:none;border:0;font-size:22px}#chainLines p{margin:8px 0;padding:7px 0;border-top:1px solid #c9c3a7;font-size:12px;line-height:1.5}#chainLines strong{font:700 16px Georgia}
+.section{padding:9px 12px}.roster{display:grid;grid-template-columns:1fr 1fr;column-gap:5px}.resident{gap:5px}.roster .statusDot{display:none}.roster .portrait{width:26px;height:26px}.sectionTitle{margin-bottom:4px}.journal{max-height:145px;overflow:auto;scrollbar-width:thin}.entry{display:block;border-left:2px solid #99a182;padding-left:7px;margin:4px 0;line-height:1.3}.entry small{display:inline;font:9px monospace;letter-spacing:0;margin-right:4px}.entry.milestone{border-color:#b88b39;color:#76571f}.entry.alert{border-color:#b66847}.checks{font:11px/1.6 var(--sans);margin:0;color:#5c634e}.checks .done{color:#435f40}.vistaText small{background:#314b38;padding:2px 5px;color:#ebdfb3}.vistaText h2{margin-top:5px}#restart{margin-top:5px}
+@media(max-width:850px){.brand{padding-right:6px}.topRead{padding:0 5px}#stock{padding:0 4px}.stat canvas{width:18px;height:18px}#atlas{width:94px}.plan{max-width:none}#warning{top:47px;max-width:84%}.roster .portrait{width:22px;height:22px}#categories{margin-left:0}}
+@media(max-width:660px){#app{grid-template-rows:76px minmax(0,1fr) 22px}header{flex-wrap:wrap;justify-content:space-between;align-content:center}#stock{order:5;flex-basis:100%}.stat em{display:inline;font-size:8px;margin-left:2px}.topRead{display:block}.topRead>div{display:flex;align-items:center;gap:3px}#seasonMarks{display:none}.brand b{font-size:19px}#stock small{font-size:8px;line-height:10px}#categories button,#openChains{font-size:10px;padding:3px}.shelfHead{gap:3px;flex-wrap:wrap}.shelfHead h2{font-size:14px}.shelfHead canvas{display:none}#plans{grid-template-columns:repeat(auto-fit,minmax(112px,1fr));max-height:112px}.plan{min-height:51px}.plan strong{font-size:12px}.plan .effect{font-size:9px}#shelf{padding:4px}.mapTag{left:6px}#timeControls{right:6px;top:7px}#atlas{width:80px}.placing #atlas{display:none}body.inspect aside{top:82px}}
+header .spacer{display:none}#plans{grid-template-columns:repeat(auto-fill,minmax(min(158px,100%),1fr))}#onboarding{position:absolute;left:13px;top:54px;background:#f3ecd6ed;border:1px solid #a49d79;padding:9px 12px;box-shadow:1px 2px 4px #37493233;color:#384831}#onboarding h3{font:700 15px Georgia;margin:0 0 4px}#onboarding ol{list-style:none;padding:0;margin:0;font:11px/1.65 var(--sans)}#onboarding small,#decisionClock{display:block;font:10px var(--sans);color:#73664d;margin-top:5px}
+#eventBanner{z-index:4}#choices button{display:block;width:100%;text-align:left}#choices button:hover{border-color:#6e835f}#choices button:disabled{color:#6b6658}.needHint{background:#e6e3ca;border-left:3px solid #91a27c;padding:6px 8px}.needHint b{display:block;font-family:Georgia}
+@media(max-width:660px){#plans{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}#warning{top:44px}#onboarding{top:87px;font-size:10px;max-width:154px}#eventBanner{top:auto;bottom:6px;right:6px;max-width:205px}}
+#onboarding button{padding:0;border:0;background:transparent;text-align:left;font:inherit}#onboarding button:not(:disabled):hover{text-decoration:underline}#onboarding button:disabled{color:#65745a}
 </style>
 </head>
 <body>
@@ -94,8 +109,8 @@ footer{display:flex;align-items:center;gap:14px;color:#d5d7bd;background:#2b3e32
 <header>
   <div class="brand"><canvas class="sprite" data-icon="crest" width="38" height="40"></canvas><b>Mossvale</b></div>
   <div id="stock" aria-label="Colony resources"></div><div class="spacer"></div>
-  <div class="topRead"><canvas class="sprite" data-icon="season" width="28" height="28"></canvas><div><small id="season">Spring</small><strong id="day">Day 01</strong></div></div>
-  <div class="topRead"><canvas class="sprite" data-icon="morale" width="28" height="28"></canvas><div><small>Morale</small><strong id="morale">Content</strong></div></div>
+  <div class="topRead"><canvas class="sprite" data-icon="season" width="28" height="28"></canvas><div><small id="season">Spring</small><strong id="day">Day 01</strong><span id="seasonMarks"></span><em id="seasonLeft"></em></div></div>
+  <div class="topRead"><canvas class="sprite" data-icon="morale" width="28" height="28"></canvas><div><small>Morale</small><strong id="morale">Content</strong><em id="pace"></em></div></div>
   <button class="iconButton" id="mute" title="Toggle sound (M)" aria-label="Toggle sound"><canvas class="sprite" data-icon="sound" width="22" height="22"></canvas></button>
 </header>
 <main>
@@ -103,33 +118,37 @@ footer{display:flex;align-items:center;gap:14px;color:#d5d7bd;background:#2b3e32
     <div id="mapWrap">
       <canvas id="map" width="960" height="672" aria-label="Fern Hollow settlement map"></canvas><canvas id="names" aria-hidden="true"></canvas>
       <div class="mapTag"><canvas class="sprite" data-icon="sun" width="16" height="16"></canvas><span id="light">Morning</span><time id="clock">08:00</time></div>
-      <canvas id="compass" class="sprite" data-icon="compass" width="30" height="42"></canvas>
-      <div id="warning" role="status" hidden>Low food · Less than one day of rations</div><div id="notice" role="status" hidden></div>
+      <div id="timeControls"><button class="timeButton" id="pause" title="Pause or resume (Space)" aria-label="Pause or resume">Ⅱ</button><button class="timeButton" data-speed="1" title="Normal speed (Shift+1)">1×</button><button class="timeButton" data-speed="2" title="Double speed (Shift+2)">2×</button><button class="timeButton" data-speed="3" title="Triple speed (Shift+3)">3×</button></div>
+      <button id="warning" hidden></button><div id="notice" role="status" hidden></div>
+      <section id="onboarding" hidden><h3>Founders’ tasks</h3><ol></ol><small>Founders’ parcel · 10 food</small></section>
       <div id="welcome" role="dialog" aria-labelledby="gameTitle">
         <div class="welcomeTop"><canvas class="sprite" data-icon="sprig" width="19" height="16"></canvas> A woodland colony sim</div>
         <h1 id="gameTitle">Mossvale</h1><p>Guide six settlers through their first winter.</p>
-        <div class="howto"><b>Click a settler</b> to inspect, then the land to order.<br><b>1–7</b> choose a building · <b>Space</b> pauses time.</div>
+        <div class="howto"><b>Click a settler</b> to inspect, then the land to order.<br><b>1–0</b> choose a building · <b>Space</b> pauses time.</div>
         <button class="begin" id="begin">Click to begin <span aria-hidden="true">▸</span></button>
       </div>
-      <div id="eventBanner" role="status" hidden><b id="eventName"></b><span id="eventMessage"></span><button data-accept>Welcome traveler · 6 food</button></div>
+      <div id="eventBanner" role="status" hidden><b id="eventName"></b><span id="eventMessage"></span><div id="choices"></div><small id="decisionClock"></small></div>
       <div id="endCard" role="dialog" aria-labelledby="endTitle" hidden><h1 id="endTitle">Winter’s echo</h1><p id="endText"></p><div id="report" hidden></div><button class="begin" id="continue" hidden>Continue settlement <span>▸</span></button><button class="begin" id="restart">Restart <span>↻</span></button></div>
+      <button id="atlas" title="Center the camera here" aria-label="Valley map. Click to zoom and center here"><span>Valley map <i>N ↑</i></span><canvas id="mini" width="160" height="112"></canvas></button>
+      <dialog id="chains"><div class="bookHead"><h2>Production chains</h2><button id="closeChains" aria-label="Close chains">×</button></div><div id="chainLines"></div></dialog>
       <div id="planCard" hidden></div>
     </div>
-    <section id="shelf" aria-label="Build menu"><div class="shelfHead"><canvas class="sprite" data-icon="build" width="19" height="19"></canvas><h2>Construction</h2><span>Choose a building</span><button id="toggleBuild"><kbd>B</kbd><span>Hide</span> <b>⌄</b></button></div><div id="plans"></div></section>
+    <section id="shelf" aria-label="Build menu"><div class="shelfHead"><canvas class="sprite" data-icon="build" width="19" height="19"></canvas><h2>Build ledger</h2><nav id="categories" aria-label="Building category"></nav><button id="openChains">Chains ↗</button><button id="toggleBuild"><kbd>B</kbd><span>Hide</span> <b>⌄</b></button></div><div id="plans"></div></section>
   </section>
   <aside aria-label="Settlement information">
-    <div id="vista"><canvas id="panorama" width="256" height="96"></canvas><div class="vistaText"><small>Your settlement</small><h2>Fern Hollow</h2></div></div>
+    <div id="vista"><canvas id="panorama" width="256" height="96"></canvas><div class="vistaText"><small id="rank">Camp</small><h2>Fern Hollow</h2></div></div>
     <div id="inspection"></div>
-    <div id="timeControls"><label>Time</label><button class="timeButton" id="pause" title="Pause or resume (Space)" aria-label="Pause or resume">Ⅱ</button><button class="timeButton" data-speed="1" title="Normal speed (Shift+1)">1×</button><button class="timeButton" data-speed="2" title="Double speed (Shift+2)">2×</button><button class="timeButton" data-speed="3" title="Triple speed (Shift+3)">3×</button></div>
+
   </aside>
 </main>
-<footer><span><b>Click</b> Select / order</span><span><b>1–7</b> Build</span><span><b>B</b> Build menu</span><span><b>Esc</b> Cancel</span><span class="extra"><b>Space</b> Pause</span><span class="extra"><b>Shift + 1–3</b> Speed</span><span class="extra" title="Scroll to zoom, then drag or use WASD / arrows">Scroll / drag · Camera</span><span id="terrainName">Fern Hollow · Valley floor</span></footer>
+<footer><span><b>Click</b> Select / order</span><span><b>1–0</b> Build</span><span><b>B</b> Build menu</span><span><b>Esc</b> Cancel</span><span class="extra"><b>Space</b> Pause</span><span class="extra"><b>Shift + 1–3</b> Speed</span><span class="extra" title="Scroll to zoom, then drag or use WASD / arrows">Scroll / drag · Camera</span><span id="terrainName">Fern Hollow · Valley floor</span></footer>
 </div>
-<script type="module">
+<script>
 if(location.protocol==='file:'){
   document.querySelector('#welcome p').textContent='Run node serve.ts from the Mossvale folder, then open http://localhost:8080 to play.';
   document.querySelector('.howto').hidden=true;document.querySelector('#begin').hidden=true;
-}else import('./src/main.js');
+}
 </script>
+<script type="module" src="./src/main.js"></script>
 </body>
 </html>

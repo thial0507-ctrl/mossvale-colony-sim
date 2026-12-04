@@ -1,9 +1,10 @@
-import { PLANS, WIDTH, HEIGHT, TILE } from './config.js';
+import { PLANS, LEDGER, WIDTH, HEIGHT, TILE } from './config.js';
 import { viewTransform } from './render.js';
 import { assignJob, orderSettler, welcomeSettler } from './colonists.js';
 import { buildingAt } from './world.js';
-import { acceptWayfarer } from './events.js';
+import { acceptWayfarer, decide } from './events.js';
 import { demolish, layFoundation } from './buildings.js';
+import { supplyWarning } from './resources.js';
 import { clamp } from './random.js';
 
 export function bindInput(app,ui,audio) {
@@ -21,7 +22,7 @@ export function bindInput(app,ui,audio) {
   function cancel(){ui.plan=null;ui.personId=null;ui.buildingId=null;ui.marker=null;ui.visiting=false;}
   function pickPlan(plan){
     if(app.state.over || app.state.victory)return;
-    cancel();ui.buildOpen=true;ui.plan=plan;audio.play('click');app.refresh();
+    cancel();ui.buildOpen=true;if(ui.category!=='All')ui.category=LEDGER[plan][0];ui.plan=plan;audio.play('click');app.refresh();
   }
   function mute(){
     ui.muted=!ui.muted;audio.setMuted(ui.muted);if(!ui.welcome && !ui.muted)audio.unlock('click');app.refresh();
@@ -62,15 +63,43 @@ export function bindInput(app,ui,audio) {
     app.refresh();
   }
   $('begin').addEventListener('click',begin);$('welcome').addEventListener('click',begin);
-  $('restart').addEventListener('click',()=>{cancel();ui.zoom=1;ui.focus={x:20,y:14};ui.hover=null;ui.buildOpen=true;ui.welcome=false;app.restart();audio.play('birds');});
+  $('restart').addEventListener('click',()=>{cancel();ui.zoom=1;ui.focus={x:20,y:14};ui.hover=null;ui.buildOpen=true;ui.welcome=false;ui.category='Food';app.restart();audio.play('birds');});
   $('continue').addEventListener('click',()=>{app.state.victory=false;app.state.paused=false;audio.play('click');app.refresh();});
   $('eventBanner').addEventListener('click',e=>{
-    if(e.target.closest('[data-accept]') && acceptWayfarer(app.state)){audio.play('complete');app.refresh();}
+    const button=e.target.closest('[data-choice]');
+    if(button && decide(app.state,Number(button.dataset.choice))){audio.play('complete');app.refresh();}
+  });
+  $('categories').addEventListener('click',e=>{
+    const tab=e.target.closest('[data-category]');if(!tab)return;
+    ui.category=tab.dataset.category;ui.plan=null;app.refresh();
+  });
+  $('onboarding').addEventListener('click',e=>{
+    const goal=e.target.closest('[data-goal]')?.dataset.goal;
+    if(goal==='farm' || goal==='house')pickPlan(goal==='farm'?'Farm':'House');
+    if(goal==='farmer'){
+      const p=app.state.people.find(p=>p.job==='Farmer') || app.state.people[0];
+      if(p){selectPerson(p.id);notice('Choose Farmer under Assign job');}
+    }
+  });
+  $('openChains').addEventListener('click',()=>$('chains').showModal());
+  $('closeChains').addEventListener('click',()=>$('chains').close());
+  $('atlas').addEventListener('click',e=>{
+    if(ui.welcome || app.state.over || app.state.victory)return;
+    const box=$('mini').getBoundingClientRect(),key=e.detail===0;
+    ui.zoom=Math.max(1.45,ui.zoom);
+    pan(key?WIDTH/2:(e.clientX-box.left)/box.width*WIDTH,key?HEIGHT/2:(e.clientY-box.top)/box.height*HEIGHT);app.refresh();
+  });
+  $('warning').addEventListener('click',()=>{
+    const warning=supplyWarning(app.state);if(!warning)return;
+    if(warning.plan){pickPlan(warning.plan);return;}
+    const p=app.state.people.find(p=>p.job==='Miner') || app.state.people.find(p=>p.job!==warning.role);
+    if(p){selectPerson(p.id);notice('Choose '+warning.role+' in Assign job');}
   });
   $('plans').addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(b){begin();pickPlan(b.dataset.plan);}});
   $('inspection').addEventListener('click',e=>{
     if(app.state.over || app.state.victory)return;
     const job=e.target.closest('[data-job]'),p=app.state.people.find(a=>a.id===ui.personId);
+    if(p?.job==='Cook' && e.target.closest('[data-priority]')){p.householdFirst=!p.householdFirst;app.refresh();}
     if(job && p){assignJob(app.state,p,job.dataset.job);audio.play('click');app.refresh();}
     const site=app.state.buildings.find(b=>b.id===ui.buildingId);
     if(e.target.closest('[data-demolish]') && site && demolish(app.state,site)){cancel();audio.play('click');app.refresh();}
@@ -116,8 +145,8 @@ export function bindInput(app,ui,audio) {
     pan(x,y);app.refresh();
   },{passive:false});
   window.addEventListener('keydown',e=>{
-    if(e.ctrlKey||e.metaKey||e.altKey)return;
-    const k=e.key.toLowerCase(),digit=/^Digit([1-7])$/.exec(e.code);
+    if(e.ctrlKey||e.metaKey||e.altKey||$('chains').open)return;
+    const k=e.key.toLowerCase(),digit=/^Digit([0-9])$/.exec(e.code);
     const move={a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0],w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1]}[k];
     if(move && ui.zoom>1 && !ui.welcome){e.preventDefault();pan(ui.focus.x+move[0],ui.focus.y+move[1]);app.refresh();return;}
     if(e.repeat)return;
@@ -127,8 +156,8 @@ export function bindInput(app,ui,audio) {
     if(e.code==='Space'){e.preventDefault();pause();}
     else if(k==='escape'){cancel();app.refresh();}
     else if(k==='b')toggleMenu();
-    else if(digit && e.shiftKey && +digit[1]<=3)setSpeed(+digit[1]);
-    else if(digit && !e.shiftKey)pickPlan(plans[+digit[1]-1]);
+    else if(digit && e.shiftKey && +digit[1]>=1 && +digit[1]<=3)setSpeed(+digit[1]);
+    else if(digit && !e.shiftKey)pickPlan(plans[(+digit[1]+9)%10]);
     else if(k==='+'||k==='=')setSpeed(Math.min(3,app.state.speed+1));
     else if(k==='-')setSpeed(Math.max(1,app.state.speed-1));
   });

@@ -21,7 +21,7 @@ function bootstrap() {
   let previous=0,accum=0,hudTime=0,lastDraw=0;
   function frame(now) {
     const delta=previous?Math.min(.2,(now-previous)/1000):0;previous=now;accum+=delta;
-    while(accum>=1/30){tick(app.state,1/30);if(!app.state.paused)app.animationTime+=app.state.speed/30;accum-=1/30;}
+    while(accum>=1/30){tick(app.state,1/30);if(!app.state.paused && !app.state.events.decision)app.animationTime+=app.state.speed/30;accum-=1/30;}
     if(now-lastDraw>=32){render.draw(app.state,ui,app.animationTime);lastDraw=now;}
     if(now-hudTime>=220){render.hud(app.state,ui);hudTime=now;}
     requestAnimationFrame(frame);
